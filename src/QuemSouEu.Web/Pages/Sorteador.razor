@@ -1,0 +1,120 @@
+@page "/sorteador"
+@inject CatalogoTemasService Catalogo
+
+<PageTitle>Sorteador Rápido — Quem Sou Eu?</PageTitle>
+
+<section class="card stack-md">
+    <div>
+        <h1>🃏 Sorteador Rápido</h1>
+        <p class="muted small">Puxe uma carta aleatória na hora sem precisar configurar a partida inteira.</p>
+    </div>
+
+    <div class="stack-sm">
+        <h2>Escolha o escopo</h2>
+        <div class="chips-wrap">
+            <button type="button"
+                    class="chip @(_temaIdSelecionado is null ? "selected" : null)"
+                    @onclick="() => SelecionarEscopo(null)">
+                🌀 Todos os Temas (@_totalCartas)
+            </button>
+
+            @foreach (var tema in _temas)
+            {
+                <button type="button"
+                        class="chip @(_temaIdSelecionado == tema.Id ? "selected" : null)"
+                        @onclick="() => SelecionarEscopo(tema.Id)">
+                    <span>@tema.Icone</span>
+                    <span>@tema.Nome</span>
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (_cartaAtual is not null)
+    {
+        <div class="secret-card">
+            <span class="badge badge-primary">@_cartaAtual.TemaIcone @_cartaAtual.TemaNome</span>
+            <div class="secret-card-value @(_oculta ? "secret-masked" : null)">
+                @_cartaAtual.Carta
+            </div>
+            <div class="actions-row">
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _oculta = !_oculta">
+                    @(_oculta ? "👁️ Revelar" : "👁️ Ocultar")
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" @onclick="Limpar">
+                    🙈 Limpar
+                </button>
+            </div>
+        </div>
+    }
+
+    <div class="actions-row">
+        <button type="button" class="btn btn-primary" @onclick="SortearCarta">
+            @(_cartaAtual is null ? "🎲 Sortear Carta" : "🎲 Sortear Outra")
+        </button>
+
+        <button type="button" class="btn btn-danger" @onclick="SortearPalavraProibida">
+            🚫 Sortear Palavra Proibida
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_palavraProibidaSorteada))
+    {
+        <div class="tabu-banner">
+            <div>
+                <div class="small muted">🚫 PALAVRA PROIBIDA SORTEADA</div>
+                <div class="tabu-word">@_palavraProibidaSorteada</div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => _palavraProibidaSorteada = null">
+                Limpar
+            </button>
+        </div>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<TemaJogo> _temas = [];
+    private int _totalCartas;
+    private string? _temaIdSelecionado;
+    private readonly List<string> _historico = [];
+    private CartaSorteada? _cartaAtual;
+    private bool _oculta;
+    private string? _palavraProibidaSorteada;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _temas = await Catalogo.ObterTemasAsync();
+        _totalCartas = _temas.Sum(t => t.Cartas.Count);
+    }
+
+    private void SelecionarEscopo(string? temaId)
+    {
+        _temaIdSelecionado = temaId;
+        _palavraProibidaSorteada = null;
+    }
+
+    private void SortearCarta()
+    {
+        var sorteada = Catalogo.SortearCarta(_temas, _temaIdSelecionado, _historico);
+        if (sorteada is not null)
+        {
+            _cartaAtual = sorteada;
+            _oculta = false;
+            _historico.Add(sorteada.Carta);
+        }
+    }
+
+    private void SortearPalavraProibida()
+    {
+        _palavraProibidaSorteada = Catalogo.SortearPalavraProibida(
+            _temas,
+            _temaIdSelecionado,
+            _palavraProibidaSorteada);
+    }
+
+    private void Limpar()
+    {
+        _cartaAtual = null;
+        _oculta = false;
+    }
+}

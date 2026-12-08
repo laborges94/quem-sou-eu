@@ -1,0 +1,72 @@
+@page "/regras"
+
+<PageTitle>Livro de Regras — Quem Sou Eu?</PageTitle>
+
+<section class="card stack-sm">
+    <h1>📖 Livro de Regras</h1>
+    <p class="muted">Guia rápido e descontraído para partidas presenciais com tiaras ou post-its na testa.</p>
+</section>
+
+<section class="card stack-sm">
+    <h2>1. Preparação (Sem Juiz!)</h2>
+    <ul class="rule-list muted">
+        <li><strong>Todo mundo joga:</strong> Não há juiz; toda a roda participa ao mesmo tempo.</li>
+        <li><strong>Definição das cartas:</strong> Cada jogador define a identidade do colega à sua <strong>direita</strong> (sorteando uma sugestão no app ou escrevendo livremente).</li>
+        <li><strong>Regra do Bom Senso:</strong> A mesa valida se a carta escrita faz sentido e é conhecida pelo jogador antes de começar.</li>
+        <li><strong>Na testa:</strong> Prenda a carta na tiara ou testa do vizinho da direita sem deixá-lo ver.</li>
+    </ul>
+</section>
+
+<section class="card stack-sm">
+    <h2>2. Fluxo dos Turnos</h2>
+    <p class="muted small">Sigam no <strong>sentido horário</strong>. Na sua vez, faça perguntas de "Sim" ou "Não":</p>
+    <ul class="rule-list muted">
+        <li><strong>Recebeu "Sim":</strong> Continua perguntando!</li>
+        <li><strong>Recebeu "Não":</strong> Passa a vez imediatamente para o próximo jogador.</li>
+        <li><strong>Recebeu "Depende / Não se aplica":</strong> Reformula a pergunta sem perder a vez.</li>
+        <li><strong>Palpite ("Eu sou..."):</strong> Pode arriscar no início da vez ou logo após um "Sim". Acertou: vence e sai da rodada; errou: perde a vez.</li>
+    </ul>
+</section>
+
+<section class="card card-highlight stack-sm">
+    <div class="row-between">
+        <h2>3. Regra dos 3 "Nãos"</h2>
+        <span class="badge badge-amber">💡 Socorro</span>
+    </div>
+    <p class="muted">
+        Todo jogador que acumular <strong>3 respostas "Não"</strong> ganha o direito de pedir <strong>1 dica</strong> a um jogador de sua escolha.
+    </p>
+    <p class="muted small">
+        Quem for escolhido decide livremente como dar a dica (mímica, som, palavra-chave, contexto, etc.). Use o contador de "Nãos" na tela de Partida para acompanhar!
+    </p>
+</section>
+
+<section class="card stack-sm">
+    <h2>4. Fim da Rodada</h2>
+    <ul class="rule-list muted">
+        <li><strong>Modo Pódio (Padrão):</strong> Continua até sobrar apenas 1 pessoa com a carta na testa (que escolhe o tema ou modo da próxima rodada).</li>
+        <li><strong>Modo Morte Súbita:</strong> Quem acertar primeiro vence a rodada e todos revelam suas cartas.</li>
+    </ul>
+</section>
+
+<section class="card stack-sm">
+    <h2>5. Modos de Jogo Oficiais</h2>
+    <div class="stack-sm">
+        @foreach (var modo in ModosJogo.Todos)
+        {
+            <div class="player-card">
+                <strong>@modo.Icone @modo.Nome</strong>
+                <span class="muted small">@modo.Resumo</span>
+            </div>
+        }
+    </div>
+</section>
+
+<section class="card stack-sm">
+    <h2>6. Regras de Ouro da Descontração</h2>
+    <ul class="rule-list muted">
+        <li><strong>Proibido olhar reflexos:</strong> Nada de espelhos, vidros ou câmera frontal do celular.</li>
+        <li><strong>Limite opcional de 15 segundos:</strong> Use o cronômetro rápido de 15s no painel da partida para manter o ritmo acelerado.</li>
+        <li><strong>Dica de estratégia:</strong> Comece do mais amplo para o mais específico (<em>"Sou vivo?"</em> → <em>"Sou famoso?"</em> → <em>"Sou brasileiro?"</em>).</li>
+    </ul>
+</section>

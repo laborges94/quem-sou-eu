@@ -1,0 +1,126 @@
+@page "/temas"
+@inject CatalogoTemasService Catalogo
+@inject NavigationManager Navigation
+
+<PageTitle>Temas e Cartas — Quem Sou Eu?</PageTitle>
+
+<section class="card stack-md">
+    <div class="row-between">
+        <div>
+            <h1>📚 Explorar Temas</h1>
+            <p class="muted small">@_temas.Count temas • @_totalCartas sugestões prontas.</p>
+        </div>
+    </div>
+
+    <input class="input"
+           type="search"
+           placeholder="Buscar tema ou carta..."
+           @bind="_busca"
+           @bind:event="oninput" />
+
+    <div class="chips-wrap">
+        @foreach (var nivel in _niveis)
+        {
+            <button type="button"
+                    class="chip @(_nivelSelecionado == nivel ? "selected" : null)"
+                    @onclick="() => _nivelSelecionado = nivel">
+                @nivel
+            </button>
+        }
+    </div>
+</section>
+
+@foreach (var tema in TemasFiltrados)
+{
+    var expandido = _expandidos.Contains(tema.Id);
+    <section class="card stack-sm">
+        <div class="row-between">
+            <h2>@tema.Icone @tema.Nome</h2>
+            <span class="badge @ObterBadgeNivel(tema.Dificuldade)">@tema.Dificuldade</span>
+        </div>
+
+        <div class="stack-xs">
+            <span class="small muted">🚫 Palavras Proibidas sugeridas:</span>
+            <div class="chips-wrap">
+                @foreach (var pp in tema.PalavrasProibidas)
+                {
+                    <span class="badge badge-red">@pp</span>
+                }
+            </div>
+        </div>
+
+        <div class="actions-row">
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => AlternarExpandido(tema.Id)">
+                @(expandido ? $"▲ Ocultar {tema.Cartas.Count} cartas" : $"▼ Ver {tema.Cartas.Count} cartas")
+            </button>
+            <button type="button"
+                    class="btn btn-primary btn-sm"
+                    @onclick='() => Navigation.NavigateTo($"nova-partida?tema={Uri.EscapeDataString(tema.Id)}")'>
+                🎮 Jogar este tema
+            </button>
+        </div>
+
+        @if (expandido)
+        {
+            <div class="cards-grid">
+                @for (var i = 0; i < tema.Cartas.Count; i++)
+                {
+                    <div class="card-pill">@(i + 1). @tema.Cartas[i]</div>
+                }
+            </div>
+        }
+    </section>
+}
+
+@if (!TemasFiltrados.Any())
+{
+    <section class="card center-box stack-sm">
+        <div class="empty-emoji">🔍</div>
+        <p class="muted">Nenhum tema ou carta encontrado para "@_busca".</p>
+    </section>
+}
+
+@code {
+    private static readonly string[] _niveis = ["Todos", "Fácil", "Fácil / Médio", "Médio", "Difícil"];
+
+    private IReadOnlyList<TemaJogo> _temas = [];
+    private int _totalCartas;
+    private string _nivelSelecionado = "Todos";
+    private string _busca = string.Empty;
+    private readonly HashSet<string> _expandidos = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _temas = await Catalogo.ObterTemasAsync();
+        _totalCartas = _temas.Sum(t => t.Cartas.Count);
+    }
+
+    private IEnumerable<TemaJogo> TemasFiltrados
+    {
+        get
+        {
+            var termo = _busca.Trim();
+            return _temas.Where(t =>
+                (_nivelSelecionado == "Todos" || string.Equals(t.Dificuldade, _nivelSelecionado, StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(termo) ||
+                 t.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                 t.Cartas.Any(c => c.Contains(termo, StringComparison.OrdinalIgnoreCase))));
+        }
+    }
+
+    private void AlternarExpandido(string temaId)
+    {
+        if (!_expandidos.Remove(temaId))
+        {
+            _expandidos.Add(temaId);
+        }
+    }
+
+    private static string ObterBadgeNivel(string dificuldade) => dificuldade switch
+    {
+        "Fácil" => "badge-green",
+        "Difícil" => "badge-red",
+        "Fácil / Médio" => "badge-primary",
+        _ => "badge-amber"
+    };
+}

@@ -1,0 +1,92 @@
+﻿@page "/"
+@inject CatalogoTemasService Catalogo
+@inject PartidaStateService PartidaState
+@implements IDisposable
+
+<PageTitle>Quem Sou Eu? — Apoio de Mesa</PageTitle>
+
+<section class="card hero stack-md">
+    <div class="hero-emoji" aria-hidden="true">🎭</div>
+    <div class="stack-xs">
+        <h1>Quem Sou Eu?</h1>
+        <p class="muted">Apoio leve para partidas presenciais com tiaras ou post-its na testa.</p>
+    </div>
+
+    <div class="hero-stats">
+        <span class="badge badge-primary">📚 @_totalTemas Temas</span>
+        <span class="badge badge-primary">🃏 @_totalCartas Cartas</span>
+        <span class="badge badge-primary">🎮 @ModosJogo.Todos.Count Modos</span>
+    </div>
+
+    <a class="btn btn-primary btn-block" href="nova-partida">🎲 Configurar Nova Partida</a>
+</section>
+
+@if (PartidaState.Atual.EmAndamento)
+{
+    var modoInfo = ModosJogo.ObterInfo(PartidaState.Atual.Modo);
+    <section class="card card-highlight stack-sm">
+        <div class="row-between">
+            <span class="badge badge-green">● Partida em Andamento</span>
+            <span class="badge">@modoInfo.Icone @modoInfo.Nome</span>
+        </div>
+        <h2>@PartidaState.Atual.TemaIcone @PartidaState.Atual.TemaNome</h2>
+        @if (!string.IsNullOrWhiteSpace(PartidaState.Atual.PalavraProibida))
+        {
+            <p class="small muted">🚫 Palavra Proibida: <strong>@PartidaState.Atual.PalavraProibida</strong></p>
+        }
+        <div class="actions-row">
+            <a class="btn btn-green" href="partida">▶️ Continuar Partida</a>
+            <a class="btn btn-secondary" href="nova-partida">🔄 Configurar Outra</a>
+        </div>
+    </section>
+}
+
+<section class="grid-2" aria-label="Atalhos principais">
+    <a class="quick-tile" href="sorteador">
+        <span class="quick-tile-icon" aria-hidden="true">🃏</span>
+        <strong>Sorteador Rápido</strong>
+        <span class="muted small">Sortear carta secreta na hora sem configurar roda.</span>
+    </a>
+
+    <a class="quick-tile" href="temas">
+        <span class="quick-tile-icon" aria-hidden="true">📚</span>
+        <strong>Explorar Temas</strong>
+        <span class="muted small">Veja os @_totalTemas temas, níveis e palavras proibidas.</span>
+    </a>
+
+    <a class="quick-tile" href="regras">
+        <span class="quick-tile-icon" aria-hidden="true">📖</span>
+        <strong>Livro de Regras</strong>
+        <span class="muted small">Fluxo dos turnos, regra dos 3 "Nãos" e modos.</span>
+    </a>
+
+    <a class="quick-tile" href="nova-partida">
+        <span class="quick-tile-icon" aria-hidden="true">⚡</span>
+        <strong>Modos Especiais</strong>
+        <span class="muted small">Tradicional, Sem Tema, Palavra Proibida e Relâmpago.</span>
+    </a>
+</section>
+
+@code {
+    private int _totalTemas = 11;
+    private int _totalCartas = 345;
+
+    protected override async Task OnInitializedAsync()
+    {
+        PartidaState.OnChange += HandleStateChanged;
+        await PartidaState.InicializarAsync();
+        var temas = await Catalogo.ObterTemasAsync();
+        if (temas.Count > 0)
+        {
+            _totalTemas = temas.Count;
+            _totalCartas = temas.Sum(t => t.Cartas.Count);
+        }
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        PartidaState.OnChange -= HandleStateChanged;
+    }
+}

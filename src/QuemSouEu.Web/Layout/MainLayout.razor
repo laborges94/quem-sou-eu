@@ -1,0 +1,68 @@
+﻿@inherits LayoutComponentBase
+@inject PartidaStateService PartidaState
+@implements IDisposable
+
+<div class="app-shell">
+    <header class="top-bar">
+        <div class="top-bar-inner">
+            <a class="brand" href="">
+                <span class="brand-emoji" aria-hidden="true">🎭</span>
+                <span class="brand-text">Quem Sou Eu?</span>
+            </a>
+
+            @if (PartidaState.Atual.EmAndamento)
+            {
+                <a class="status-pill" href="partida" title="Ir para o painel da partida atual">
+                    <span class="status-dot"></span>
+                    <span>Em jogo</span>
+                </a>
+            }
+            else
+            {
+                <a class="header-cta" href="nova-partida">+ Partida</a>
+            }
+        </div>
+    </header>
+
+    <main class="main-content">
+        @Body
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navegação principal">
+        <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+            <span class="nav-icon" aria-hidden="true">🏠</span>
+            <span class="nav-label">Início</span>
+        </NavLink>
+        <NavLink class="nav-item" href="partida">
+            <span class="nav-icon" aria-hidden="true">🎮</span>
+            <span class="nav-label">Partida</span>
+        </NavLink>
+        <NavLink class="nav-item" href="sorteador">
+            <span class="nav-icon" aria-hidden="true">🃏</span>
+            <span class="nav-label">Sortear</span>
+        </NavLink>
+        <NavLink class="nav-item" href="temas">
+            <span class="nav-icon" aria-hidden="true">📚</span>
+            <span class="nav-label">Temas</span>
+        </NavLink>
+        <NavLink class="nav-item" href="regras">
+            <span class="nav-icon" aria-hidden="true">📖</span>
+            <span class="nav-label">Regras</span>
+        </NavLink>
+    </nav>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        PartidaState.OnChange += HandleStateChanged;
+        await PartidaState.InicializarAsync();
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        PartidaState.OnChange -= HandleStateChanged;
+    }
+}

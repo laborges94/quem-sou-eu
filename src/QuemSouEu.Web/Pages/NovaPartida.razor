@@ -1,0 +1,331 @@
+@page "/nova-partida"
+@inject CatalogoTemasService Catalogo
+@inject PartidaStateService PartidaState
+@inject NavigationManager Navigation
+
+<PageTitle>Nova Partida — Quem Sou Eu?</PageTitle>
+
+<section class="card stack-md">
+    <div class="row-between">
+        <div>
+            <h1>Nova Partida</h1>
+            <p class="muted small">Escolha ou sorteie as regras da rodada.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" @onclick="SortearTudo">🎲 Sortear Tudo</button>
+    </div>
+
+    <div class="stack-sm">
+        <div class="row-between">
+            <h2>1. Modo de Jogo</h2>
+            <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearModo">🎲 Sortear Modo</button>
+        </div>
+
+        <div class="option-grid">
+            @foreach (var modo in ModosJogo.Todos)
+            {
+                <button type="button"
+                        class="option-card @(_modoSelecionado == modo.Tipo ? "selected" : null)"
+                        @onclick="() => SelecionarModo(modo.Tipo)">
+                    <span class="option-title">@modo.Icone @modo.Nome</span>
+                    <span class="muted small">@modo.Resumo</span>
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (_modoSelecionado == TipoModoJogo.SemTema)
+    {
+        <div class="card-highlight card stack-xs">
+            <strong>🌀 Modo Sem Tema ativo</strong>
+            <p class="muted small">Nenhuma categoria será anunciada antes da rodada. O sorteador misturará todas as @_totalCartas cartas disponíveis.</p>
+        </div>
+    }
+    else
+    {
+        <div class="stack-sm">
+            <div class="row-between">
+                <h2>2. Tema da Rodada</h2>
+                <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearTema">🎲 Sortear Tema</button>
+            </div>
+
+            <div class="chips-wrap">
+                @foreach (var tema in _temas)
+                {
+                    <button type="button"
+                            class="chip @(_temaSelecionado?.Id == tema.Id ? "selected" : null)"
+                            @onclick="() => SelecionarTema(tema)">
+                        <span>@tema.Icone</span>
+                        <span>@tema.Nome</span>
+                    </button>
+                }
+            </div>
+
+            @if (_temaSelecionado is not null)
+            {
+                <p class="muted small">
+                    Nível: <strong>@_temaSelecionado.Dificuldade</strong> • @_temaSelecionado.Cartas.Count sugestões disponíveis
+                </p>
+            }
+        </div>
+    }
+
+    @if (_modoSelecionado == TipoModoJogo.PalavraProibida)
+    {
+        <div class="stack-sm">
+            <div class="row-between">
+                <h2>3. Palavra Proibida</h2>
+                <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearPalavraProibida">🎲 Sortear Palavra</button>
+            </div>
+
+            <input class="input"
+                   type="text"
+                   maxlength="40"
+                   placeholder="Digite ou escolha uma sugestão abaixo..."
+                   @bind="_palavraProibida"
+                   @bind:event="oninput" />
+
+            @if (_temaSelecionado is { PalavrasProibidas.Count: > 0 })
+            {
+                <div class="chips-wrap">
+                    @foreach (var sugestao in _temaSelecionado.PalavrasProibidas)
+                    {
+                        var ativa = string.Equals(_palavraProibida, sugestao, StringComparison.OrdinalIgnoreCase);
+                        <button type="button"
+                                class="chip @(ativa ? "chip-danger" : null)"
+                                @onclick="() => _palavraProibida = sugestao">
+                            🚫 @sugestao
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (_modoSelecionado == TipoModoJogo.UltraDinamico)
+    {
+        <div class="stack-sm">
+            <h2>Tempo do Cronômetro Relâmpago</h2>
+            <div class="chips-wrap">
+                @foreach (var seg in new[] { 60, 120, 180 })
+                {
+                    <button type="button"
+                            class="chip @(_tempoRelampagoSegundos == seg ? "selected" : null)"
+                            @onclick="() => _tempoRelampagoSegundos = seg">
+                        ⚡ @(seg / 60) min
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="stack-sm">
+        <h2>Fim da Rodada</h2>
+        <div class="chips-wrap">
+            <button type="button"
+                    class="chip @(_fimRodada == ModoFimRodada.Podio ? "selected" : null)"
+                    @onclick="() => _fimRodada = ModoFimRodada.Podio">
+                🏅 Modo Pódio (padrão)
+            </button>
+            <button type="button"
+                    class="chip @(_fimRodada == ModoFimRodada.MorteSubita ? "selected" : null)"
+                    @onclick="() => _fimRodada = ModoFimRodada.MorteSubita">
+                💥 Morte Súbita (1º vencedor)
+            </button>
+        </div>
+    </div>
+
+    <div class="stack-sm">
+        <div class="row-between">
+            <h2>Jogadores na Roda <span class="muted small">(opcional)</span></h2>
+            @if (_jogadores.Count > 0)
+            {
+                <span class="badge">@_jogadores.Count na mesa</span>
+            }
+        </div>
+        <p class="muted small">Cadastre os nomes para acompanhar os "Nãos" e liberar a dica automática ao atingir 3.</p>
+
+        <div class="input-row">
+            <input class="input"
+                   type="text"
+                   maxlength="24"
+                   placeholder="Nome do jogador..."
+                   @bind="_novoJogador"
+                   @bind:event="oninput"
+                   @onkeydown="TratarEnterJogador" />
+            <button type="button" class="btn btn-secondary" @onclick="AdicionarJogador">Adicionar</button>
+        </div>
+
+        @if (_jogadores.Count > 0)
+        {
+            <div class="chips-wrap">
+                @for (var i = 0; i < _jogadores.Count; i++)
+                {
+                    var indice = i;
+                    <button type="button"
+                            class="chip"
+                            title="Remover jogador"
+                            @onclick="() => _jogadores.RemoveAt(indice)">
+                        <span>@(indice + 1). @_jogadores[indice]</span>
+                        <span class="muted">✕</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_erroValidacao))
+    {
+        <div class="badge badge-red">@_erroValidacao</div>
+    }
+
+    <button type="button" class="btn btn-primary btn-block" @onclick="ComecarPartida">
+        🚀 Começar Partida
+    </button>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tema")]
+    public string? TemaInicial { get; set; }
+
+    private IReadOnlyList<TemaJogo> _temas = [];
+    private int _totalCartas;
+    private TipoModoJogo _modoSelecionado = TipoModoJogo.Tradicional;
+    private TemaJogo? _temaSelecionado;
+    private string _palavraProibida = string.Empty;
+    private ModoFimRodada _fimRodada = ModoFimRodada.Podio;
+    private int _tempoRelampagoSegundos = 120;
+    private readonly List<string> _jogadores = [];
+    private string _novoJogador = string.Empty;
+    private string? _erroValidacao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await PartidaState.InicializarAsync();
+        _temas = await Catalogo.ObterTemasAsync();
+        _totalCartas = _temas.Sum(t => t.Cartas.Count);
+
+        if (PartidaState.UltimosJogadores.Count > 0)
+        {
+            _jogadores.AddRange(PartidaState.UltimosJogadores);
+        }
+
+        if (!string.IsNullOrWhiteSpace(TemaInicial))
+        {
+            _temaSelecionado = _temas.FirstOrDefault(t => string.Equals(t.Id, TemaInicial, StringComparison.OrdinalIgnoreCase));
+        }
+
+        _temaSelecionado ??= _temas.FirstOrDefault();
+    }
+
+    private void SelecionarModo(TipoModoJogo modo)
+    {
+        _modoSelecionado = modo;
+        _erroValidacao = null;
+
+        if (modo == TipoModoJogo.PalavraProibida && string.IsNullOrWhiteSpace(_palavraProibida))
+        {
+            SortearPalavraProibida();
+        }
+    }
+
+    private void SelecionarTema(TemaJogo tema)
+    {
+        _temaSelecionado = tema;
+        _erroValidacao = null;
+
+        if (_modoSelecionado == TipoModoJogo.PalavraProibida)
+        {
+            _palavraProibida = tema.PalavrasProibidas.FirstOrDefault() ?? string.Empty;
+        }
+    }
+
+    private void SortearModo()
+    {
+        var outros = ModosJogo.Todos.Where(m => m.Tipo != _modoSelecionado).ToList();
+        var escolhido = outros[Random.Shared.Next(outros.Count)];
+        SelecionarModo(escolhido.Tipo);
+    }
+
+    private void SortearTema()
+    {
+        var sorteado = Catalogo.SortearTema(_temas, _temaSelecionado?.Id);
+        if (sorteado is not null)
+        {
+            SelecionarTema(sorteado);
+        }
+    }
+
+    private void SortearPalavraProibida()
+    {
+        var sorteada = Catalogo.SortearPalavraProibida(_temas, _temaSelecionado?.Id, _palavraProibida);
+        if (!string.IsNullOrWhiteSpace(sorteada))
+        {
+            _palavraProibida = sorteada;
+        }
+    }
+
+    private void SortearTudo()
+    {
+        SortearModo();
+        if (_modoSelecionado != TipoModoJogo.SemTema)
+        {
+            SortearTema();
+        }
+
+        if (_modoSelecionado == TipoModoJogo.PalavraProibida)
+        {
+            SortearPalavraProibida();
+        }
+    }
+
+    private void TratarEnterJogador(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AdicionarJogador();
+        }
+    }
+
+    private void AdicionarJogador()
+    {
+        var nome = _novoJogador.Trim();
+        if (string.IsNullOrWhiteSpace(nome))
+        {
+            return;
+        }
+
+        if (!_jogadores.Contains(nome, StringComparer.OrdinalIgnoreCase))
+        {
+            _jogadores.Add(nome);
+        }
+
+        _novoJogador = string.Empty;
+    }
+
+    private async Task ComecarPartida()
+    {
+        _erroValidacao = null;
+
+        if (_modoSelecionado != TipoModoJogo.SemTema && _temaSelecionado is null)
+        {
+            _erroValidacao = "Escolha um tema para a rodada.";
+            return;
+        }
+
+        if (_modoSelecionado == TipoModoJogo.PalavraProibida && string.IsNullOrWhiteSpace(_palavraProibida))
+        {
+            _erroValidacao = "Defina ou sorteie uma Palavra Proibida para este modo.";
+            return;
+        }
+
+        await PartidaState.IniciarNovaPartidaAsync(
+            _modoSelecionado,
+            _temaSelecionado,
+            _palavraProibida,
+            _fimRodada,
+            _tempoRelampagoSegundos,
+            _jogadores);
+
+        Navigation.NavigateTo("partida");
+    }
+}

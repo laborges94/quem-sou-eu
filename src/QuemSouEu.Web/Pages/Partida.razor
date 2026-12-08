@@ -1,0 +1,495 @@
+@page "/partida"
+@inject CatalogoTemasService Catalogo
+@inject PartidaStateService PartidaState
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>Partida — Quem Sou Eu?</PageTitle>
+
+@if (!PartidaState.Atual.EmAndamento)
+{
+    <section class="card stack-md center-box">
+        <div class="empty-emoji">🎲</div>
+        <h1>Nenhuma partida ativa</h1>
+        <p class="muted">Configure uma nova rodada escolhendo o modo e o tema, ou use o sorteador rápido.</p>
+        <div class="actions-row">
+            <a class="btn btn-primary" href="nova-partida">🎲 Configurar Nova Partida</a>
+            <a class="btn btn-secondary" href="sorteador">🃏 Sorteador Rápido</a>
+        </div>
+    </section>
+}
+else
+{
+    var partida = PartidaState.Atual;
+    var modoInfo = ModosJogo.ObterInfo(partida.Modo);
+
+    <section class="card stack-sm">
+        <div class="row-between">
+            <span class="badge badge-primary">@modoInfo.Icone @modoInfo.Nome</span>
+            <span class="badge">@(partida.FimRodada == ModoFimRodada.Podio ? "🏅 Modo Pódio" : "💥 Morte Súbita")</span>
+        </div>
+
+        <h1>@partida.TemaIcone @partida.TemaNome</h1>
+        <p class="muted small">@modoInfo.Resumo</p>
+
+        @if (partida.Modo == TipoModoJogo.PalavraProibida)
+        {
+            <div class="tabu-banner">
+                <div>
+                    <div class="small muted">🚫 PALAVRA PROIBIDA DA RODADA</div>
+                    <div class="tabu-word">@partida.PalavraProibida</div>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm" @onclick="TrocarPalavraProibida">
+                    🎲 Trocar
+                </button>
+            </div>
+        }
+    </section>
+
+    <section class="card stack-sm">
+        <div class="row-between">
+            <h2>🎴 Sugestão de Carta</h2>
+            <span class="muted small">@partida.CartasJaSorteadas.Count sorteadas</span>
+        </div>
+        <p class="muted small">Sorteie discretamente para anotar na carta do colega à direita (ou invente uma livremente).</p>
+
+        @if (_cartaAtual is not null)
+        {
+            <div class="secret-card">
+                @if (partida.Modo == TipoModoJogo.SemTema)
+                {
+                    <span class="badge badge-primary">@_cartaAtual.TemaIcone @_cartaAtual.TemaNome</span>
+                }
+                <div class="secret-card-value @(_cartaOculta ? "secret-masked" : null)">
+                    @_cartaAtual.Carta
+                </div>
+                <div class="actions-row">
+                    <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _cartaOculta = !_cartaOculta">
+                        @(_cartaOculta ? "👁️ Mostrar" : "👁️ Ocultar")
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="LimparCarta">
+                        🙈 Limpar p/ Passar Celular
+                    </button>
+                </div>
+            </div>
+        }
+
+        <button type="button" class="btn btn-primary btn-block" @onclick="SortearCarta">
+            @(_cartaAtual is null ? "🎴 Sortear Sugestão de Carta" : "🎲 Sortear Outra Carta")
+        </button>
+    </section>
+
+    <section class="card stack-sm">
+        <h2>⏱️ Cronômetros de Mesa</h2>
+
+        @if (partida.Modo == TipoModoJogo.UltraDinamico || _mostrarRelampago)
+        {
+            var urgenteRelampago = _relampagoRestante > 0 && _relampagoRestante <= 10;
+            var esgotadoRelampago = _relampagoRestante == 0;
+            var pctRelampago = partida.TempoRelampagoSegundos > 0
+                ? Math.Clamp((_relampagoRestante * 100.0) / partida.TempoRelampagoSegundos, 0, 100)
+                : 0;
+
+            <div class="stack-xs">
+                <div class="timer-box @(urgenteRelampago || esgotadoRelampago ? "urgent" : null)">
+                    <div>
+                        <div class="small muted">⚡ Relâmpago (turno individual)</div>
+                        <div class="timer-digits">@FormatarTempo(_relampagoRestante)</div>
+                        @if (esgotadoRelampago)
+                        {
+                            <div class="small">⏰ Tempo esgotado!</div>
+                        }
+                    </div>
+                    <div class="actions-row">
+                        @if (_relampagoRodando)
+                        {
+                            <button type="button" class="btn btn-amber btn-sm" @onclick="PausarRelampago">⏸️ Pausar</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-green btn-sm" @onclick="IniciarRelampago">▶️ Iniciar</button>
+                        }
+                        <button type="button" class="btn btn-secondary btn-sm" @onclick="ReiniciarRelampago">🔄</button>
+                    </div>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill @(urgenteRelampago || esgotadoRelampago ? "urgent" : null)"
+                         style="width: @pctRelampago.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => _mostrarRelampago = true">
+                ⚡ Abrir Cronômetro Relâmpago (@FormatarTempo(partida.TempoRelampagoSegundos))
+            </button>
+        }
+
+        @{
+            var urgentePergunta = _perguntaRestante > 0 && _perguntaRestante <= 5;
+            var esgotadoPergunta = _perguntaRestante == 0 && _perguntaDisparada;
+        }
+        <div class="timer-box @(urgentePergunta || esgotadoPergunta ? "urgent" : null)">
+            <div>
+                <div class="small muted">⏳ Limite de 15s por pergunta</div>
+                <div class="timer-digits">@FormatarTempo(_perguntaRestante)</div>
+                @if (esgotadoPergunta)
+                {
+                    <div class="small">⏰ Pergunta demorou demais!</div>
+                }
+            </div>
+            <div class="actions-row">
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="IniciarOuReiniciar15s">
+                    @(_perguntaRodando ? "🔄 Reiniciar 15s" : "▶️ 15s")
+                </button>
+                @if (_perguntaRodando || _perguntaDisparada)
+                {
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="Parar15s">⏹️</button>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="card stack-sm">
+        <div class="row-between">
+            <h2>👥 Roda & Contador de "Nãos"</h2>
+            <span class="badge badge-amber">3 Nãos = 1 Dica</span>
+        </div>
+
+        @if (partida.Jogadores.Count == 0)
+        {
+            <p class="muted small">Nenhum jogador listado ainda. Adicione abaixo se quiser controlar os 3 "Nãos" pelo app:</p>
+        }
+        else
+        {
+            <div class="stack-sm">
+                @foreach (var jogador in partida.Jogadores)
+                {
+                    var cardCss = jogador.Acertou
+                        ? "player-card won"
+                        : (jogador.DicaLiberada ? "player-card hint-ready" : "player-card");
+
+                    <div class="@cardCss">
+                        <div class="row-between">
+                            <div>
+                                <strong>@jogador.Nome</strong>
+                                @if (jogador.DicasUsadas > 0)
+                                {
+                                    <span class="badge small">💡 @jogador.DicasUsadas@(jogador.DicasUsadas == 1 ? " dica" : " dicas")</span>
+                                }
+                            </div>
+
+                            <div class="nao-dots" title="@jogador.QuantidadeNaos Nãos">
+                                @for (var i = 1; i <= 3; i++)
+                                {
+                                    <span class="nao-dot @(jogador.QuantidadeNaos >= i ? "filled" : null)"></span>
+                                }
+                                <span class="small muted">@jogador.QuantidadeNaos</span>
+                            </div>
+                        </div>
+
+                        @if (jogador.DicaLiberada)
+                        {
+                            <div class="hint-banner">
+                                <span>💡 DICA LIBERADA! Escolha um colega para dar a dica.</span>
+                                <button type="button"
+                                        class="btn btn-amber btn-sm"
+                                        @onclick="() => PartidaState.ConsumirDicaAsync(jogador.Id)">
+                                    ✅ Usar Dica (zerar Nãos)
+                                </button>
+                            </div>
+                        }
+
+                        <div class="actions-row">
+                            <button type="button"
+                                    class="btn btn-danger btn-sm"
+                                    disabled="@jogador.Acertou"
+                                    @onclick="() => PartidaState.AdicionarNaoAsync(jogador.Id)">
+                                +1 Não
+                            </button>
+
+                            @if (jogador.QuantidadeNaos > 0)
+                            {
+                                <button type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        title="Desfazer 1 Não"
+                                        @onclick="() => PartidaState.RemoverNaoAsync(jogador.Id)">
+                                    -1
+                                </button>
+                                <button type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        @onclick="() => PartidaState.ZerarNaosJogadorAsync(jogador.Id)">
+                                    Zerar
+                                </button>
+                            }
+
+                            <button type="button"
+                                    class="btn @(jogador.Acertou ? "btn-green" : "btn-secondary") btn-sm"
+                                    @onclick="() => PartidaState.AlternarAcertouAsync(jogador.Id)">
+                                @(jogador.Acertou ? "🏆 Acertou!" : "🎉 Acertou")
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="input-row">
+            <input class="input"
+                   type="text"
+                   maxlength="24"
+                   placeholder="Adicionar jogador na roda..."
+                   @bind="_novoJogador"
+                   @bind:event="oninput"
+                   @onkeydown="TratarEnterJogador" />
+            <button type="button" class="btn btn-secondary" @onclick="AdicionarJogador">+</button>
+        </div>
+    </section>
+
+    <section class="actions-row">
+        <button type="button" class="btn btn-primary" @onclick='() => Navigation.NavigateTo("nova-partida")'>
+            🔄 Nova Rodada
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="ReiniciarPlacar">
+            🧹 Zerar Placar Atual
+        </button>
+        <button type="button" class="btn btn-ghost" @onclick="EncerrarPartida">
+            Encerrar
+        </button>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<TemaJogo> _temas = [];
+    private CartaSorteada? _cartaAtual;
+    private bool _cartaOculta;
+    private string _novoJogador = string.Empty;
+
+    private bool _mostrarRelampago;
+    private int _relampagoRestante = 120;
+    private bool _relampagoRodando;
+    private CancellationTokenSource? _relampagoCts;
+
+    private int _perguntaRestante = 15;
+    private bool _perguntaRodando;
+    private bool _perguntaDisparada;
+    private CancellationTokenSource? _perguntaCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        PartidaState.OnChange += HandleStateChanged;
+        await PartidaState.InicializarAsync();
+        _temas = await Catalogo.ObterTemasAsync();
+        _relampagoRestante = PartidaState.Atual.TempoRelampagoSegundos > 0
+            ? PartidaState.Atual.TempoRelampagoSegundos
+            : 120;
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task SortearCarta()
+    {
+        if (_temas.Count == 0)
+        {
+            _temas = await Catalogo.ObterTemasAsync();
+        }
+
+        var sorteada = Catalogo.SortearCarta(
+            _temas,
+            PartidaState.Atual.TemaId,
+            PartidaState.Atual.CartasJaSorteadas);
+
+        if (sorteada is not null)
+        {
+            _cartaAtual = sorteada;
+            _cartaOculta = false;
+            await PartidaState.RegistrarCartaSorteadaAsync(sorteada.Carta);
+        }
+    }
+
+    private void LimparCarta()
+    {
+        _cartaAtual = null;
+        _cartaOculta = false;
+    }
+
+    private async Task TrocarPalavraProibida()
+    {
+        if (_temas.Count == 0)
+        {
+            _temas = await Catalogo.ObterTemasAsync();
+        }
+
+        var nova = Catalogo.SortearPalavraProibida(
+            _temas,
+            PartidaState.Atual.TemaId,
+            PartidaState.Atual.PalavraProibida);
+
+        if (!string.IsNullOrWhiteSpace(nova))
+        {
+            await PartidaState.AtualizarPalavraProibidaAsync(nova);
+        }
+    }
+
+    private async Task TratarEnterJogador(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await AdicionarJogador();
+        }
+    }
+
+    private async Task AdicionarJogador()
+    {
+        if (string.IsNullOrWhiteSpace(_novoJogador))
+        {
+            return;
+        }
+
+        await PartidaState.AdicionarJogadorAsync(_novoJogador);
+        _novoJogador = string.Empty;
+    }
+
+    private async Task ReiniciarPlacar()
+    {
+        _cartaAtual = null;
+        await PartidaState.ReiniciarPlacarRodadaAsync();
+        ReiniciarRelampago();
+        Parar15s();
+    }
+
+    private async Task EncerrarPartida()
+    {
+        PausarRelampago();
+        Parar15s();
+        _cartaAtual = null;
+        await PartidaState.EncerrarPartidaAsync();
+        Navigation.NavigateTo("");
+    }
+
+    private void IniciarRelampago()
+    {
+        if (_relampagoRodando)
+        {
+            return;
+        }
+
+        if (_relampagoRestante <= 0)
+        {
+            _relampagoRestante = PartidaState.Atual.TempoRelampagoSegundos;
+        }
+
+        _relampagoRodando = true;
+        _relampagoCts?.Cancel();
+        _relampagoCts?.Dispose();
+        _relampagoCts = new CancellationTokenSource();
+        _ = ExecutarRelampagoAsync(_relampagoCts.Token);
+    }
+
+    private void PausarRelampago()
+    {
+        _relampagoRodando = false;
+        _relampagoCts?.Cancel();
+        _relampagoCts?.Dispose();
+        _relampagoCts = null;
+    }
+
+    private void ReiniciarRelampago()
+    {
+        PausarRelampago();
+        _relampagoRestante = PartidaState.Atual.TempoRelampagoSegundos > 0
+            ? PartidaState.Atual.TempoRelampagoSegundos
+            : 120;
+    }
+
+    private async Task ExecutarRelampagoAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (_relampagoRestante > 0)
+                {
+                    _relampagoRestante--;
+                }
+
+                if (_relampagoRestante <= 0)
+                {
+                    _relampagoRodando = false;
+                    await InvokeAsync(StateHasChanged);
+                    break;
+                }
+
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelado ao pausar ou sair da tela.
+        }
+    }
+
+    private void IniciarOuReiniciar15s()
+    {
+        Parar15s();
+        _perguntaRestante = 15;
+        _perguntaRodando = true;
+        _perguntaDisparada = true;
+        _perguntaCts = new CancellationTokenSource();
+        _ = Executar15sAsync(_perguntaCts.Token);
+    }
+
+    private void Parar15s()
+    {
+        _perguntaRodando = false;
+        _perguntaDisparada = false;
+        _perguntaRestante = 15;
+        _perguntaCts?.Cancel();
+        _perguntaCts?.Dispose();
+        _perguntaCts = null;
+    }
+
+    private async Task Executar15sAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (_perguntaRestante > 0)
+                {
+                    _perguntaRestante--;
+                }
+
+                if (_perguntaRestante <= 0)
+                {
+                    _perguntaRodando = false;
+                    await InvokeAsync(StateHasChanged);
+                    break;
+                }
+
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelado ao reiniciar ou sair da tela.
+        }
+    }
+
+    private static string FormatarTempo(int segundos)
+    {
+        var span = TimeSpan.FromSeconds(Math.Max(0, segundos));
+        return $"{(int)span.TotalMinutes:00}:{span.Seconds:00}";
+    }
+
+    public void Dispose()
+    {
+        PartidaState.OnChange -= HandleStateChanged;
+        _relampagoCts?.Cancel();
+        _relampagoCts?.Dispose();
+        _perguntaCts?.Cancel();
+        _perguntaCts?.Dispose();
+    }
+}
