@@ -285,7 +285,17 @@ else
             : 120;
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged()
+    {
+        if (!PartidaState.Atual.EmAndamento)
+        {
+            PausarRelampago();
+            Parar15s();
+            _cartaAtual = null;
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
 
     private async Task SortearCarta()
     {

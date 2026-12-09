@@ -1,5 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @inject PartidaStateService PartidaState
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 @implements IDisposable
 
 <div class="app-shell">
@@ -12,15 +14,46 @@
 
             @if (PartidaState.Atual.EmAndamento)
             {
-                <a class="status-pill" href="partida" title="Ir para o painel da partida atual">
-                    <span class="status-dot"></span>
-                    <span>Em jogo</span>
-                </a>
+                <div class="top-bar-actions">
+                    <a class="status-pill" href="partida" title="Ir para o painel da partida atual">
+                        <span class="status-dot"></span>
+                        <span>Em jogo</span>
+                    </a>
+
+                    @if (!EhPaginaPartida)
+                    {
+                        @if (_confirmandoEncerrar)
+                        {
+                            <button type="button" class="header-end-confirm" @onclick="EncerrarPartidaGlobalAsync">
+                                Confirmar?
+                            </button>
+                            <button type="button" class="header-end-cancel" title="Cancelar" aria-label="Cancelar encerramento" @onclick="() => _confirmandoEncerrar = false">
+                                ✕
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="header-end-btn" title="Encerrar partida atual" @onclick="() => _confirmandoEncerrar = true">
+                                ⏹️ Encerrar
+                            </button>
+                        }
+                    }
+                </div>
             }
         </div>
     </header>
 
     <main class="main-content">
+        @if (!EhPaginaInicial)
+        {
+            <div class="back-bar">
+                <button type="button" class="btn-back" @onclick="VoltarAsync">
+                    <span aria-hidden="true">←</span>
+                    <span>Voltar</span>
+                </button>
+            </div>
+        }
+
         @Body
     </main>
 
@@ -49,16 +82,70 @@
 </div>
 
 @code {
+    private int _passosInternos;
+    private bool _voltandoPeloBotao;
+    private bool _confirmandoEncerrar;
+
+    private string RotaAtual => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+    private bool EhPaginaInicial => string.IsNullOrEmpty(RotaAtual);
+    private bool EhPaginaPartida => string.Equals(RotaAtual, "partida", StringComparison.OrdinalIgnoreCase);
+
     protected override async Task OnInitializedAsync()
     {
         PartidaState.OnChange += HandleStateChanged;
+        Navigation.LocationChanged += HandleLocationChanged;
         await PartidaState.InicializarAsync();
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _confirmandoEncerrar = false;
+
+        if (_voltandoPeloBotao)
+        {
+            _voltandoPeloBotao = false;
+        }
+        else
+        {
+            _passosInternos++;
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task VoltarAsync()
+    {
+        if (_passosInternos > 0)
+        {
+            _passosInternos--;
+            _voltandoPeloBotao = true;
+            await JS.InvokeVoidAsync("history.back");
+        }
+        else
+        {
+            Navigation.NavigateTo("");
+        }
+    }
+
+    private async Task EncerrarPartidaGlobalAsync()
+    {
+        _confirmandoEncerrar = false;
+        await PartidaState.EncerrarPartidaAsync();
+    }
+
+    private void HandleStateChanged()
+    {
+        if (!PartidaState.Atual.EmAndamento)
+        {
+            _confirmandoEncerrar = false;
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
 
     public void Dispose()
     {
         PartidaState.OnChange -= HandleStateChanged;
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

@@ -36,6 +36,21 @@
         <div class="actions-row">
             <a class="btn btn-green" href="partida">▶️ Continuar Partida</a>
             <a class="btn btn-secondary" href="nova-partida">🔄 Configurar Outra</a>
+            @if (_confirmandoEncerrar)
+            {
+                <button type="button" class="btn btn-danger" @onclick="EncerrarPartidaAsync">
+                    ⚠️ Confirmar Encerramento
+                </button>
+                <button type="button" class="btn btn-ghost" @onclick="() => _confirmandoEncerrar = false">
+                    Cancelar
+                </button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-danger" @onclick="() => _confirmandoEncerrar = true">
+                    ⏹️ Encerrar Partida
+                </button>
+            }
         </div>
     </section>
 }
@@ -62,6 +77,7 @@
 @code {
     private int _totalTemas = 11;
     private int _totalCartas = 345;
+    private bool _confirmandoEncerrar;
 
     protected override async Task OnInitializedAsync()
     {
@@ -75,7 +91,21 @@
         }
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private async Task EncerrarPartidaAsync()
+    {
+        _confirmandoEncerrar = false;
+        await PartidaState.EncerrarPartidaAsync();
+    }
+
+    private void HandleStateChanged()
+    {
+        if (!PartidaState.Atual.EmAndamento)
+        {
+            _confirmandoEncerrar = false;
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
 
     public void Dispose()
     {
