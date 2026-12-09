@@ -33,14 +33,7 @@
         </div>
     </div>
 
-    @if (_modoSelecionado == TipoModoJogo.SemTema)
-    {
-        <div class="card-highlight card stack-xs">
-            <strong>🌀 Modo Sem Tema ativo</strong>
-            <p class="muted small">Nenhuma categoria será anunciada antes da rodada. O sorteador misturará todas as @_totalCartas cartas disponíveis.</p>
-        </div>
-    }
-    else
+    @if (_modoSelecionado != TipoModoJogo.SemTema)
     {
         <div class="stack-sm">
             <div class="row-between">
@@ -59,13 +52,6 @@
                     </button>
                 }
             </div>
-
-            @if (_temaSelecionado is not null)
-            {
-                <p class="muted small">
-                    Nível: <strong>@_temaSelecionado.Dificuldade</strong> • @_temaSelecionado.Cartas.Count sugestões disponíveis
-                </p>
-            }
         </div>
     }
 
@@ -188,7 +174,6 @@
     public string? TemaInicial { get; set; }
 
     private IReadOnlyList<TemaJogo> _temas = [];
-    private int _totalCartas;
     private TipoModoJogo _modoSelecionado = TipoModoJogo.Tradicional;
     private TemaJogo? _temaSelecionado;
     private string _palavraProibida = string.Empty;
@@ -202,7 +187,6 @@
     {
         await PartidaState.InicializarAsync();
         _temas = await Catalogo.ObterTemasAsync();
-        _totalCartas = _temas.Sum(t => t.Cartas.Count);
 
         if (PartidaState.UltimosJogadores.Count > 0)
         {
