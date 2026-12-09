@@ -629,6 +629,33 @@ h3 {
     background: var(--red);
 }
 
+.timer-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.timer-stepper-value {
+    min-width: 68px;
+    text-align: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    padding: 0.35rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(99, 102, 241, 0.18);
+    border: 1px solid rgba(129, 140, 248, 0.4);
+    font-size: 0.88rem;
+}
+
+.timer-adjust-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+}
+
 .player-card {
     padding: 0.9rem;
     border-radius: var(--radius-sm);

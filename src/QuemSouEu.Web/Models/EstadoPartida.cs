@@ -32,6 +32,7 @@ public sealed class EstadoPartida
     public string? PalavraProibida { get; set; }
     public ModoFimRodada FimRodada { get; set; } = ModoFimRodada.Podio;
     public int TempoRelampagoSegundos { get; set; } = 120;
+    public int TempoLimitePerguntaSegundos { get; set; } = 15;
     public List<JogadorPartida> Jogadores { get; set; } = [];
     public List<string> CartasJaSorteadas { get; set; } = [];
 }

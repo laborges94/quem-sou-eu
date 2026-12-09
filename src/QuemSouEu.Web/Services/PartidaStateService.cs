@@ -53,6 +53,7 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
         string? palavraProibida,
         ModoFimRodada fimRodada,
         int tempoRelampagoSegundos,
+        int tempoLimitePerguntaSegundos,
         IEnumerable<string> nomesJogadores)
     {
         var nomesLimpos = nomesJogadores
@@ -72,7 +73,8 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
             TemaIcone = modo == TipoModoJogo.SemTema ? "🌀" : (tema?.Icone ?? "🎭"),
             PalavraProibida = modo == TipoModoJogo.PalavraProibida ? palavraProibida?.Trim() : null,
             FimRodada = fimRodada,
-            TempoRelampagoSegundos = tempoRelampagoSegundos > 0 ? tempoRelampagoSegundos : 120,
+            TempoRelampagoSegundos = Math.Clamp(tempoRelampagoSegundos > 0 ? tempoRelampagoSegundos : 120, 15, 600),
+            TempoLimitePerguntaSegundos = Math.Clamp(tempoLimitePerguntaSegundos > 0 ? tempoLimitePerguntaSegundos : 15, 5, 120),
             Jogadores = nomesLimpos.Select(n => new JogadorPartida { Nome = n }).ToList(),
             CartasJaSorteadas = []
         };
@@ -164,6 +166,18 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
         }
 
         jogador.Acertou = !jogador.Acertou;
+        await SalvarAsync();
+    }
+
+    public async Task AtualizarTempoRelampagoAsync(int segundos)
+    {
+        Atual.TempoRelampagoSegundos = Math.Clamp(segundos, 15, 600);
+        await SalvarAsync();
+    }
+
+    public async Task AtualizarTempoLimitePerguntaAsync(int segundos)
+    {
+        Atual.TempoLimitePerguntaSegundos = Math.Clamp(segundos, 5, 120);
         await SalvarAsync();
     }
 

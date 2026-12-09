@@ -80,14 +80,14 @@ else
     </section>
 
     <section class="card stack-sm">
-        <h2>⏱️ Cronômetros de Mesa</h2>
+        <h2>⏱️ Cronômetro de Mesa</h2>
 
-        @if (partida.Modo == TipoModoJogo.UltraDinamico || _mostrarRelampago)
+        @if (partida.Modo == TipoModoJogo.UltraDinamico)
         {
             var urgenteRelampago = _relampagoRestante > 0 && _relampagoRestante <= 10;
             var esgotadoRelampago = _relampagoRestante == 0;
-            var pctRelampago = partida.TempoRelampagoSegundos > 0
-                ? Math.Clamp((_relampagoRestante * 100.0) / partida.TempoRelampagoSegundos, 0, 100)
+            var pctRelampago = DuracaoRelampagoConfigurada > 0
+                ? Math.Clamp((_relampagoRestante * 100.0) / DuracaoRelampagoConfigurada, 0, 100)
                 : 0;
 
             <div class="stack-xs">
@@ -116,38 +116,85 @@ else
                     <div class="progress-fill @(urgenteRelampago || esgotadoRelampago ? "urgent" : null)"
                          style="width: @pctRelampago.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
                 </div>
+                @if (!_relampagoRodando)
+                {
+                    <div class="timer-adjust-row">
+                        <span class="muted small">Ajustar tempo:</span>
+                        <div class="timer-stepper">
+                            <button type="button"
+                                    class="btn btn-secondary btn-sm"
+                                    disabled="@(DuracaoRelampagoConfigurada <= 15)"
+                                    @onclick="() => AjustarDuracaoRelampagoAsync(-15)">
+                                -15s
+                            </button>
+                            <span class="timer-stepper-value">@FormatarTempo(DuracaoRelampagoConfigurada)</span>
+                            <button type="button"
+                                    class="btn btn-secondary btn-sm"
+                                    disabled="@(DuracaoRelampagoConfigurada >= 600)"
+                                    @onclick="() => AjustarDuracaoRelampagoAsync(15)">
+                                +15s
+                            </button>
+                        </div>
+                    </div>
+                }
             </div>
         }
         else
         {
-            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => _mostrarRelampago = true">
-                ⚡ Abrir Cronômetro Relâmpago (@FormatarTempo(partida.TempoRelampagoSegundos))
-            </button>
-        }
-
-        @{
-            var urgentePergunta = _perguntaRestante > 0 && _perguntaRestante <= 5;
+            var limiteUrgencia = Math.Min(5, Math.Max(2, DuracaoPerguntaConfigurada / 3));
+            var urgentePergunta = _perguntaRestante > 0 && _perguntaRestante <= limiteUrgencia;
             var esgotadoPergunta = _perguntaRestante == 0 && _perguntaDisparada;
+            var pctPergunta = DuracaoPerguntaConfigurada > 0
+                ? Math.Clamp((_perguntaRestante * 100.0) / DuracaoPerguntaConfigurada, 0, 100)
+                : 0;
+
+            <div class="stack-xs">
+                <div class="timer-box @(urgentePergunta || esgotadoPergunta ? "urgent" : null)">
+                    <div>
+                        <div class="small muted">⏳ Limite de @FormatarRotuloCurto(DuracaoPerguntaConfigurada) por pergunta</div>
+                        <div class="timer-digits">@FormatarTempo(_perguntaRestante)</div>
+                        @if (esgotadoPergunta)
+                        {
+                            <div class="small">⏰ Pergunta demorou demais!</div>
+                        }
+                    </div>
+                    <div class="actions-row">
+                        <button type="button" class="btn btn-secondary btn-sm" @onclick="IniciarOuReiniciarPergunta">
+                            @(_perguntaRodando ? $"🔄 Reiniciar {FormatarRotuloCurto(DuracaoPerguntaConfigurada)}" : $"▶️ {FormatarRotuloCurto(DuracaoPerguntaConfigurada)}")
+                        </button>
+                        @if (_perguntaRodando || _perguntaDisparada)
+                        {
+                            <button type="button" class="btn btn-ghost btn-sm" @onclick="PararPergunta">⏹️</button>
+                        }
+                    </div>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill @(urgentePergunta || esgotadoPergunta ? "urgent" : null)"
+                         style="width: @pctPergunta.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                </div>
+                @if (!_perguntaRodando)
+                {
+                    <div class="timer-adjust-row">
+                        <span class="muted small">Ajustar limite:</span>
+                        <div class="timer-stepper">
+                            <button type="button"
+                                    class="btn btn-secondary btn-sm"
+                                    disabled="@(DuracaoPerguntaConfigurada <= 5)"
+                                    @onclick="() => AjustarDuracaoPerguntaAsync(-5)">
+                                -5s
+                            </button>
+                            <span class="timer-stepper-value">@FormatarRotuloCurto(DuracaoPerguntaConfigurada)</span>
+                            <button type="button"
+                                    class="btn btn-secondary btn-sm"
+                                    disabled="@(DuracaoPerguntaConfigurada >= 120)"
+                                    @onclick="() => AjustarDuracaoPerguntaAsync(5)">
+                                +5s
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
         }
-        <div class="timer-box @(urgentePergunta || esgotadoPergunta ? "urgent" : null)">
-            <div>
-                <div class="small muted">⏳ Limite de 15s por pergunta</div>
-                <div class="timer-digits">@FormatarTempo(_perguntaRestante)</div>
-                @if (esgotadoPergunta)
-                {
-                    <div class="small">⏰ Pergunta demorou demais!</div>
-                }
-            </div>
-            <div class="actions-row">
-                <button type="button" class="btn btn-secondary btn-sm" @onclick="IniciarOuReiniciar15s">
-                    @(_perguntaRodando ? "🔄 Reiniciar 15s" : "▶️ 15s")
-                </button>
-                @if (_perguntaRodando || _perguntaDisparada)
-                {
-                    <button type="button" class="btn btn-ghost btn-sm" @onclick="Parar15s">⏹️</button>
-                }
-            </div>
-        </div>
     </section>
 
     <section class="card stack-sm">
@@ -265,7 +312,6 @@ else
     private bool _cartaOculta;
     private string _novoJogador = string.Empty;
 
-    private bool _mostrarRelampago;
     private int _relampagoRestante = 120;
     private bool _relampagoRodando;
     private CancellationTokenSource? _relampagoCts;
@@ -275,14 +321,21 @@ else
     private bool _perguntaDisparada;
     private CancellationTokenSource? _perguntaCts;
 
+    private int DuracaoRelampagoConfigurada => PartidaState.Atual.TempoRelampagoSegundos > 0
+        ? PartidaState.Atual.TempoRelampagoSegundos
+        : 120;
+
+    private int DuracaoPerguntaConfigurada => PartidaState.Atual.TempoLimitePerguntaSegundos > 0
+        ? PartidaState.Atual.TempoLimitePerguntaSegundos
+        : 15;
+
     protected override async Task OnInitializedAsync()
     {
         PartidaState.OnChange += HandleStateChanged;
         await PartidaState.InicializarAsync();
         _temas = await Catalogo.ObterTemasAsync();
-        _relampagoRestante = PartidaState.Atual.TempoRelampagoSegundos > 0
-            ? PartidaState.Atual.TempoRelampagoSegundos
-            : 120;
+        _relampagoRestante = DuracaoRelampagoConfigurada;
+        _perguntaRestante = DuracaoPerguntaConfigurada;
     }
 
     private void HandleStateChanged()
@@ -290,7 +343,7 @@ else
         if (!PartidaState.Atual.EmAndamento)
         {
             PausarRelampago();
-            Parar15s();
+            PararPergunta();
             _cartaAtual = null;
         }
 
@@ -365,13 +418,13 @@ else
         _cartaAtual = null;
         await PartidaState.ReiniciarPlacarRodadaAsync();
         ReiniciarRelampago();
-        Parar15s();
+        PararPergunta();
     }
 
     private async Task EncerrarPartida()
     {
         PausarRelampago();
-        Parar15s();
+        PararPergunta();
         _cartaAtual = null;
         await PartidaState.EncerrarPartidaAsync();
         Navigation.NavigateTo("");
@@ -407,9 +460,32 @@ else
     private void ReiniciarRelampago()
     {
         PausarRelampago();
-        _relampagoRestante = PartidaState.Atual.TempoRelampagoSegundos > 0
-            ? PartidaState.Atual.TempoRelampagoSegundos
-            : 120;
+        _relampagoRestante = DuracaoRelampagoConfigurada;
+    }
+
+    private async Task AjustarDuracaoRelampagoAsync(int deltaSegundos)
+    {
+        if (_relampagoRodando)
+        {
+            return;
+        }
+
+        var novo = Math.Clamp(DuracaoRelampagoConfigurada + deltaSegundos, 15, 600);
+        await PartidaState.AtualizarTempoRelampagoAsync(novo);
+        _relampagoRestante = novo;
+    }
+
+    private async Task AjustarDuracaoPerguntaAsync(int deltaSegundos)
+    {
+        if (_perguntaRodando)
+        {
+            return;
+        }
+
+        var novo = Math.Clamp(DuracaoPerguntaConfigurada + deltaSegundos, 5, 120);
+        await PartidaState.AtualizarTempoLimitePerguntaAsync(novo);
+        _perguntaDisparada = false;
+        _perguntaRestante = novo;
     }
 
     private async Task ExecutarRelampagoAsync(CancellationToken ct)
@@ -440,27 +516,27 @@ else
         }
     }
 
-    private void IniciarOuReiniciar15s()
+    private void IniciarOuReiniciarPergunta()
     {
-        Parar15s();
-        _perguntaRestante = 15;
+        PararPergunta();
+        _perguntaRestante = DuracaoPerguntaConfigurada;
         _perguntaRodando = true;
         _perguntaDisparada = true;
         _perguntaCts = new CancellationTokenSource();
-        _ = Executar15sAsync(_perguntaCts.Token);
+        _ = ExecutarPerguntaAsync(_perguntaCts.Token);
     }
 
-    private void Parar15s()
+    private void PararPergunta()
     {
         _perguntaRodando = false;
         _perguntaDisparada = false;
-        _perguntaRestante = 15;
+        _perguntaRestante = DuracaoPerguntaConfigurada;
         _perguntaCts?.Cancel();
         _perguntaCts?.Dispose();
         _perguntaCts = null;
     }
 
-    private async Task Executar15sAsync(CancellationToken ct)
+    private async Task ExecutarPerguntaAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         try
@@ -493,6 +569,9 @@ else
         var span = TimeSpan.FromSeconds(Math.Max(0, segundos));
         return $"{(int)span.TotalMinutes:00}:{span.Seconds:00}";
     }
+
+    private static string FormatarRotuloCurto(int segundos) =>
+        segundos < 60 ? $"{segundos}s" : FormatarTempo(segundos);
 
     public void Dispose()
     {
