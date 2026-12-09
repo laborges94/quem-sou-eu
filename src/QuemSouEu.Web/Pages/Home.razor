@@ -26,7 +26,14 @@
     <section class="card card-highlight stack-sm">
         <div class="row-between">
             <span class="badge badge-green">● Partida em Andamento</span>
-            <span class="badge">@modoInfo.Icone @modoInfo.Nome</span>
+            <div class="actions-row">
+                <span class="badge">@modoInfo.Icone @modoInfo.Nome</span>
+                <span class="badge badge-amber">
+                    @(PartidaState.Atual.PartidaConcluida
+                        ? "🏁 Finalizada"
+                        : $"🏁 Queda {PartidaState.Atual.QuedaAtual}/{PartidaState.Atual.TotalQuedas}")
+                </span>
+            </div>
         </div>
         <h2>@PartidaState.Atual.TemaIcone @PartidaState.Atual.TemaNome</h2>
         @if (!string.IsNullOrWhiteSpace(PartidaState.Atual.PalavraProibida))

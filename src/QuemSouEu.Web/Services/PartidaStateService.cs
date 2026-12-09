@@ -18,6 +18,27 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
 
     public event Action? OnChange;
 
+    public bool QuedaAtualAtingiuFim
+    {
+        get
+        {
+            if (!Atual.EmAndamento || Atual.PartidaConcluida || Atual.Jogadores.Count == 0)
+            {
+                return false;
+            }
+
+            var acertaram = Atual.Jogadores.Count(j => j.Acertou);
+            if (Atual.FimRodada == ModoFimRodada.MorteSubita)
+            {
+                return acertaram >= 1;
+            }
+
+            return Atual.Jogadores.Count == 1
+                ? acertaram >= 1
+                : acertaram >= Atual.Jogadores.Count - 1;
+        }
+    }
+
     public async Task InicializarAsync()
     {
         if (_inicializado)
@@ -33,6 +54,7 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
             if (!string.IsNullOrWhiteSpace(jsonPartida))
             {
                 Atual = JsonSerializer.Deserialize<EstadoPartida>(jsonPartida) ?? new EstadoPartida();
+                NormalizarEstadoCarregado();
             }
 
             var jsonJogadores = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", ChaveJogadores);
@@ -52,6 +74,7 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
         TemaJogo? tema,
         string? palavraProibida,
         ModoFimRodada fimRodada,
+        int totalQuedas,
         int tempoRelampagoSegundos,
         int tempoLimitePerguntaSegundos,
         IEnumerable<string> nomesJogadores)
@@ -73,6 +96,9 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
             TemaIcone = modo == TipoModoJogo.SemTema ? "🌀" : (tema?.Icone ?? "🎭"),
             PalavraProibida = modo == TipoModoJogo.PalavraProibida ? palavraProibida?.Trim() : null,
             FimRodada = fimRodada,
+            TotalQuedas = Math.Clamp(totalQuedas > 0 ? totalQuedas : 3, 1, 15),
+            QuedaAtual = 1,
+            PartidaConcluida = false,
             TempoRelampagoSegundos = Math.Clamp(tempoRelampagoSegundos > 0 ? tempoRelampagoSegundos : 120, 15, 600),
             TempoLimitePerguntaSegundos = Math.Clamp(tempoLimitePerguntaSegundos > 0 ? tempoLimitePerguntaSegundos : 15, 5, 120),
             Jogadores = nomesLimpos.Select(n => new JogadorPartida { Nome = n }).ToList(),
@@ -104,12 +130,18 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
             return;
         }
 
+        RecalcularColocacoesQueda();
         UltimosJogadores = Atual.Jogadores.Select(j => j.Nome).ToList();
         await SalvarAsync();
     }
 
     public async Task AdicionarNaoAsync(Guid id)
     {
+        if (Atual.PartidaConcluida)
+        {
+            return;
+        }
+
         var jogador = BuscarJogador(id);
         if (jogador is null || jogador.Acertou)
         {
@@ -122,6 +154,11 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
 
     public async Task RemoverNaoAsync(Guid id)
     {
+        if (Atual.PartidaConcluida)
+        {
+            return;
+        }
+
         var jogador = BuscarJogador(id);
         if (jogador is null || jogador.QuantidadeNaos <= 0)
         {
@@ -134,6 +171,11 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
 
     public async Task ZerarNaosJogadorAsync(Guid id)
     {
+        if (Atual.PartidaConcluida)
+        {
+            return;
+        }
+
         var jogador = BuscarJogador(id);
         if (jogador is null || jogador.QuantidadeNaos == 0)
         {
@@ -146,6 +188,11 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
 
     public async Task ConsumirDicaAsync(Guid id)
     {
+        if (Atual.PartidaConcluida)
+        {
+            return;
+        }
+
         var jogador = BuscarJogador(id);
         if (jogador is null || !jogador.DicaLiberada)
         {
@@ -159,13 +206,39 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
 
     public async Task AlternarAcertouAsync(Guid id)
     {
+        if (Atual.PartidaConcluida)
+        {
+            return;
+        }
+
         var jogador = BuscarJogador(id);
         if (jogador is null)
         {
             return;
         }
 
-        jogador.Acertou = !jogador.Acertou;
+        if (!jogador.Acertou)
+        {
+            if (QuedaAtualAtingiuFim)
+            {
+                return;
+            }
+
+            jogador.Acertou = true;
+            var maiorColocacao = Atual.Jogadores
+                .Where(j => j.ColocacaoQueda.HasValue)
+                .Select(j => j.ColocacaoQueda!.Value)
+                .DefaultIfEmpty(0)
+                .Max();
+            jogador.ColocacaoQueda = maiorColocacao + 1;
+        }
+        else
+        {
+            jogador.Acertou = false;
+            jogador.ColocacaoQueda = null;
+            RecalcularColocacoesQueda();
+        }
+
         await SalvarAsync();
     }
 
@@ -206,16 +279,90 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
         }
     }
 
-    public async Task ReiniciarPlacarRodadaAsync()
+    public async Task AvancarOuConcluirQuedaAsync(TemaJogo? proximoTema = null, string? proximaPalavraProibida = null)
     {
+        if (!Atual.EmAndamento || Atual.PartidaConcluida)
+        {
+            return;
+        }
+
+        foreach (var jogador in Atual.Jogadores)
+        {
+            jogador.PontosAcumulados += jogador.ObterPontosQuedaAtual(Atual.FimRodada);
+            if (jogador.Acertou && jogador.ColocacaoQueda == 1)
+            {
+                jogador.VitoriasAcumuladas++;
+            }
+
+            jogador.QuantidadeNaos = 0;
+            jogador.DicasUsadas = 0;
+            jogador.Acertou = false;
+            jogador.ColocacaoQueda = null;
+        }
+
+        if (Atual.QuedaAtual >= Atual.TotalQuedas)
+        {
+            Atual.PartidaConcluida = true;
+        }
+        else
+        {
+            Atual.QuedaAtual++;
+
+            if (Atual.Modo != TipoModoJogo.SemTema && proximoTema is not null)
+            {
+                Atual.TemaId = proximoTema.Id;
+                Atual.TemaNome = proximoTema.Nome;
+                Atual.TemaIcone = proximoTema.Icone;
+            }
+
+            if (Atual.Modo == TipoModoJogo.PalavraProibida && !string.IsNullOrWhiteSpace(proximaPalavraProibida))
+            {
+                Atual.PalavraProibida = proximaPalavraProibida.Trim();
+            }
+        }
+
+        await SalvarAsync();
+    }
+
+    public async Task ZerarQuedaAtualAsync()
+    {
+        if (!Atual.EmAndamento || Atual.PartidaConcluida)
+        {
+            return;
+        }
+
         foreach (var jogador in Atual.Jogadores)
         {
             jogador.QuantidadeNaos = 0;
             jogador.DicasUsadas = 0;
             jogador.Acertou = false;
+            jogador.ColocacaoQueda = null;
         }
 
+        await SalvarAsync();
+    }
+
+    public async Task ZerarPartidaAsync()
+    {
+        if (!Atual.EmAndamento)
+        {
+            return;
+        }
+
+        Atual.QuedaAtual = 1;
+        Atual.PartidaConcluida = false;
         Atual.CartasJaSorteadas.Clear();
+
+        foreach (var jogador in Atual.Jogadores)
+        {
+            jogador.PontosAcumulados = 0;
+            jogador.VitoriasAcumuladas = 0;
+            jogador.QuantidadeNaos = 0;
+            jogador.DicasUsadas = 0;
+            jogador.Acertou = false;
+            jogador.ColocacaoQueda = null;
+        }
+
         await SalvarAsync();
     }
 
@@ -223,6 +370,53 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
     {
         Atual = new EstadoPartida();
         await SalvarAsync();
+    }
+
+    private void NormalizarEstadoCarregado()
+    {
+        if (Atual.TotalQuedas <= 0)
+        {
+            Atual.TotalQuedas = 1;
+        }
+
+        if (Atual.QuedaAtual <= 0)
+        {
+            Atual.QuedaAtual = 1;
+        }
+
+        if (Atual.TempoRelampagoSegundos <= 0)
+        {
+            Atual.TempoRelampagoSegundos = 120;
+        }
+
+        if (Atual.TempoLimitePerguntaSegundos <= 0)
+        {
+            Atual.TempoLimitePerguntaSegundos = 15;
+        }
+
+        var ordem = 1;
+        foreach (var jogador in Atual.Jogadores.Where(j => j.Acertou && j.ColocacaoQueda is null))
+        {
+            while (Atual.Jogadores.Any(j => j.ColocacaoQueda == ordem))
+            {
+                ordem++;
+            }
+
+            jogador.ColocacaoQueda = ordem++;
+        }
+    }
+
+    private void RecalcularColocacoesQueda()
+    {
+        var acertadores = Atual.Jogadores
+            .Where(j => j.Acertou)
+            .OrderBy(j => j.ColocacaoQueda ?? int.MaxValue)
+            .ToList();
+
+        for (var i = 0; i < acertadores.Count; i++)
+        {
+            acertadores[i].ColocacaoQueda = i + 1;
+        }
     }
 
     private JogadorPartida? BuscarJogador(Guid id) =>

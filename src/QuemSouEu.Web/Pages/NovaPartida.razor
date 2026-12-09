@@ -157,18 +157,53 @@
     }
 
     <div class="stack-sm">
-        <h2>Fim da Rodada</h2>
+        <h2>Modo de Encerramento da Queda</h2>
         <div class="chips-wrap">
             <button type="button"
                     class="chip @(_fimRodada == ModoFimRodada.Podio ? "selected" : null)"
                     @onclick="() => _fimRodada = ModoFimRodada.Podio">
-                🏅 Modo Pódio (padrão)
+                🏅 Modo Pódio (3, 2, 1 pts)
             </button>
             <button type="button"
                     class="chip @(_fimRodada == ModoFimRodada.MorteSubita ? "selected" : null)"
                     @onclick="() => _fimRodada = ModoFimRodada.MorteSubita">
-                💥 Morte Súbita (1º vencedor)
+                💥 Morte Súbita (1º vencedor = 1 pt)
             </button>
+        </div>
+    </div>
+
+    <div class="stack-sm">
+        <div class="row-between">
+            <h2>Quantidade de Quedas</h2>
+            <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearQuedas">🎲 Sortear Quedas</button>
+        </div>
+        <div class="chips-wrap">
+            @foreach (var q in new[] { 1, 3, 5, 7 })
+            {
+                <button type="button"
+                        class="chip @(_totalQuedas == q ? "selected" : null)"
+                        @onclick="() => _totalQuedas = q">
+                    🏁 @q @(q == 1 ? "queda" : "quedas")
+                </button>
+            }
+        </div>
+        <div class="timer-adjust-row">
+            <span class="muted small">Ajustar quantidade:</span>
+            <div class="timer-stepper">
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        disabled="@(_totalQuedas <= 1)"
+                        @onclick="() => _totalQuedas = Math.Clamp(_totalQuedas - 1, 1, 15)">
+                    -1
+                </button>
+                <span class="timer-stepper-value">@_totalQuedas @(_totalQuedas == 1 ? "queda" : "quedas")</span>
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        disabled="@(_totalQuedas >= 15)"
+                        @onclick="() => _totalQuedas = Math.Clamp(_totalQuedas + 1, 1, 15)">
+                    +1
+                </button>
+            </div>
         </div>
     </div>
 
@@ -230,6 +265,7 @@
     private TemaJogo? _temaSelecionado;
     private string _palavraProibida = string.Empty;
     private ModoFimRodada _fimRodada = ModoFimRodada.Podio;
+    private int _totalQuedas = 3;
     private int _tempoRelampagoSegundos = 120;
     private int _tempoLimitePerguntaSegundos = 15;
     private readonly List<string> _jogadores = [];
@@ -301,6 +337,12 @@
         }
     }
 
+    private void SortearQuedas()
+    {
+        var opcoes = Enumerable.Range(2, 6).Where(q => q != _totalQuedas).ToArray();
+        _totalQuedas = opcoes[Random.Shared.Next(opcoes.Length)];
+    }
+
     private void SortearTudo()
     {
         SortearModo();
@@ -313,6 +355,8 @@
         {
             SortearPalavraProibida();
         }
+
+        SortearQuedas();
     }
 
     private void TratarEnterJogador(KeyboardEventArgs e)
@@ -375,6 +419,7 @@
             _temaSelecionado,
             _palavraProibida,
             _fimRodada,
+            _totalQuedas,
             _tempoRelampagoSegundos,
             _tempoLimitePerguntaSegundos,
             _jogadores);

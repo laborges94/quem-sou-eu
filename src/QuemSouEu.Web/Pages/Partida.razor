@@ -26,13 +26,20 @@ else
     <section class="card stack-sm">
         <div class="row-between">
             <span class="badge badge-primary">@modoInfo.Icone @modoInfo.Nome</span>
-            <span class="badge">@(partida.FimRodada == ModoFimRodada.Podio ? "🏅 Modo Pódio" : "💥 Morte Súbita")</span>
+            <div class="actions-row">
+                <span class="badge">@(partida.FimRodada == ModoFimRodada.Podio ? "🏅 Modo Pódio" : "💥 Morte Súbita")</span>
+                <span class="badge badge-amber">
+                    @(partida.PartidaConcluida
+                        ? $"🏁 {partida.TotalQuedas}/{partida.TotalQuedas} Quedas"
+                        : $"🏁 Queda {partida.QuedaAtual} de {partida.TotalQuedas}")
+                </span>
+            </div>
         </div>
 
         <h1>@partida.TemaIcone @partida.TemaNome</h1>
         <p class="muted small">@modoInfo.Resumo</p>
 
-        @if (partida.Modo == TipoModoJogo.PalavraProibida)
+        @if (!partida.PartidaConcluida && partida.Modo == TipoModoJogo.PalavraProibida)
         {
             <div class="tabu-banner">
                 <div>
@@ -46,7 +53,163 @@ else
         }
     </section>
 
-    <section class="card stack-sm">
+    @if (partida.PartidaConcluida)
+    {
+        var rankingFinal = ObterRankingOrdenado(partida);
+        var lideres = ObterLideres(rankingFinal, partida);
+
+        <section class="card podium-champion-card stack-md">
+            <div class="row-between">
+                <span class="badge badge-green">🏁 Partida Concluída</span>
+                <span class="badge">@partida.TotalQuedas @(partida.TotalQuedas == 1 ? "queda" : "quedas")</span>
+            </div>
+
+            @if (lideres.Count == 1)
+            {
+                var campeao = lideres[0];
+                <h2>🏆 Campeão da Partida: @campeao.Nome!</h2>
+                <p class="muted small">
+                    Fechou com <strong>@campeao.PontosAcumulados @(campeao.PontosAcumulados == 1 ? "ponto" : "pontos")</strong>
+                    e <strong>@campeao.VitoriasAcumuladas @(campeao.VitoriasAcumuladas == 1 ? "vitória" : "vitórias")</strong> em 1º lugar.
+                </p>
+            }
+            else if (lideres.Count > 1)
+            {
+                <h2>🏆 Empate no Topo: @string.Join(" & ", lideres.Select(l => l.Nome))!</h2>
+                <p class="muted small">
+                    Empatados com <strong>@lideres[0].PontosAcumulados @(lideres[0].PontosAcumulados == 1 ? "ponto" : "pontos")</strong>.
+                </p>
+            }
+            else
+            {
+                <h2>🏁 Todas as @partida.TotalQuedas quedas concluídas!</h2>
+                <p class="muted small">Partida finalizada com sucesso. Você pode jogar novamente ou configurar outra rodada.</p>
+            }
+
+            <div class="actions-row">
+                <button type="button" class="btn btn-primary" @onclick="ZerarPartidaConfirmadaAsync">
+                    🔄 Jogar Novamente (Zerar Partida)
+                </button>
+                <button type="button" class="btn btn-secondary" @onclick='() => Navigation.NavigateTo("nova-partida")'>
+                    🎲 Nova Configuração
+                </button>
+                <button type="button" class="btn btn-ghost" @onclick="EncerrarPartida">
+                    ⏹️ Encerrar
+                </button>
+            </div>
+        </section>
+    }
+    else
+    {
+        @if (PartidaState.QuedaAtualAtingiuFim || _exibirPainelAvancarQueda)
+        {
+            <section class="card queda-finish-card stack-sm">
+                <div class="row-between">
+                    <span class="badge badge-green">
+                        @(PartidaState.QuedaAtualAtingiuFim ? $"✅ Fim da Queda {partida.QuedaAtual}" : $"⏭️ Fechar Queda {partida.QuedaAtual}")
+                    </span>
+                    <span class="muted small">@partida.QuedaAtual de @partida.TotalQuedas</span>
+                </div>
+
+                @if (PartidaState.QuedaAtualAtingiuFim)
+                {
+                    if (partida.FimRodada == ModoFimRodada.MorteSubita)
+                    {
+                        var vencedor = partida.Jogadores.FirstOrDefault(j => j.Acertou && j.ColocacaoQueda == 1);
+                        if (vencedor is not null)
+                        {
+                            <h2>💥 @vencedor.Nome venceu a Queda @partida.QuedaAtual! (+1 pt)</h2>
+                        }
+                    }
+                    else
+                    {
+                        var podioQueda = partida.Jogadores
+                            .Where(j => j.Acertou && j.ColocacaoQueda.HasValue)
+                            .OrderBy(j => j.ColocacaoQueda)
+                            .ToList();
+                        var restante = partida.Jogadores.FirstOrDefault(j => !j.Acertou);
+
+                        <h2>🏅 Pódio da Queda @partida.QuedaAtual</h2>
+                        <div class="chips-wrap">
+                            @foreach (var item in podioQueda)
+                            {
+                                var pts = item.ObterPontosQuedaAtual(partida.FimRodada);
+                                <span class="badge badge-primary">
+                                    @FormatarPosicaoPodio(item.ColocacaoQueda!.Value) @item.Nome @(pts > 0 ? $"(+{pts})" : "")
+                                </span>
+                            }
+                            @if (restante is not null)
+                            {
+                                <span class="badge">🎭 @restante.Nome (sobrou na roda)</span>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <h2>Avançar para a próxima queda?</h2>
+                    <p class="muted small">Os pontos marcados até agora serão somados ao ranking antes de iniciar a próxima queda.</p>
+                }
+
+                @if (partida.QuedaAtual < partida.TotalQuedas && partida.Modo != TipoModoJogo.SemTema)
+                {
+                    <div class="stack-xs">
+                        <div class="row-between">
+                            <span class="small muted">Tema da Queda @(partida.QuedaAtual + 1): <strong>@(_proximoTemaSelecionado?.Icone ?? partida.TemaIcone) @(_proximoTemaSelecionado?.Nome ?? partida.TemaNome)</strong></span>
+                            <div class="actions-row">
+                                <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearProximoTema">
+                                    🎲 Sortear Tema
+                                </button>
+                                <button type="button" class="btn btn-ghost btn-sm" @onclick="() => _mostrarSelecaoProximoTema = !_mostrarSelecaoProximoTema">
+                                    @(_mostrarSelecaoProximoTema ? "Fechar" : "📚 Escolher")
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (_mostrarSelecaoProximoTema && _temas.Count > 0)
+                        {
+                            <div class="chips-wrap">
+                                @foreach (var tema in _temas)
+                                {
+                                    <button type="button"
+                                            class="chip @(_proximoTemaSelecionado?.Id == tema.Id ? "selected" : null)"
+                                            @onclick="() => SelecionarProximoTema(tema)">
+                                        <span>@tema.Icone</span>
+                                        <span>@tema.Nome</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+
+                        @if (partida.Modo == TipoModoJogo.PalavraProibida)
+                        {
+                            <div class="row-between">
+                                <span class="small muted">🚫 Próxima Palavra Proibida: <strong>@_proximaPalavraProibida</strong></span>
+                                <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearProximaPalavraProibida">
+                                    🎲 Sortear Palavra
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="actions-row">
+                    <button type="button" class="btn btn-primary" @onclick="ConfirmarAvancoQuedaAsync">
+                        @(partida.QuedaAtual < partida.TotalQuedas
+                            ? $"⏭️ Iniciar Queda {partida.QuedaAtual + 1} de {partida.TotalQuedas}"
+                            : "🏆 Concluir Última Queda e Ver Campeão")
+                    </button>
+                    @if (!PartidaState.QuedaAtualAtingiuFim)
+                    {
+                        <button type="button" class="btn btn-ghost" @onclick="() => _exibirPainelAvancarQueda = false">
+                            Cancelar
+                        </button>
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="card stack-sm">
         <div class="row-between">
             <h2>🎴 Sugestão de Carta</h2>
             <span class="muted small">@partida.CartasJaSorteadas.Count sorteadas</span>
@@ -200,12 +363,20 @@ else
     <section class="card stack-sm">
         <div class="row-between">
             <h2>👥 Roda & Contador de "Nãos"</h2>
-            <span class="badge badge-amber">3 Nãos = 1 Dica</span>
+            <div class="actions-row">
+                <span class="badge badge-amber">3 Nãos = 1 Dica</span>
+                @if (!PartidaState.QuedaAtualAtingiuFim && !_exibirPainelAvancarQueda)
+                {
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="AbrirPainelAvancarQueda">
+                        ⏭️ Fechar Queda @partida.QuedaAtual
+                    </button>
+                }
+            </div>
         </div>
 
         @if (partida.Jogadores.Count == 0)
         {
-            <p class="muted small">Nenhum jogador listado ainda. Adicione abaixo se quiser controlar os 3 "Nãos" pelo app:</p>
+            <p class="muted small">Nenhum jogador listado ainda. Adicione abaixo se quiser controlar os 3 "Nãos" e o ranking pelo app:</p>
         }
         else
         {
@@ -220,6 +391,20 @@ else
                         <div class="row-between">
                             <div>
                                 <strong>@jogador.Nome</strong>
+                                @if (jogador.Acertou && jogador.ColocacaoQueda.HasValue)
+                                {
+                                    var ptsQueda = jogador.ObterPontosQuedaAtual(partida.FimRodada);
+                                    <span class="badge badge-green small">
+                                        @if (partida.FimRodada == ModoFimRodada.MorteSubita)
+                                        {
+                                            @($"🏆 Vencedor (+{ptsQueda} pt)")
+                                        }
+                                        else
+                                        {
+                                            @($"{FormatarPosicaoPodio(jogador.ColocacaoQueda.Value)} {(ptsQueda > 0 ? $"(+{ptsQueda} pts)" : "")}")
+                                        }
+                                    </span>
+                                }
                                 @if (jogador.DicasUsadas > 0)
                                 {
                                     <span class="badge small">💡 @jogador.DicasUsadas@(jogador.DicasUsadas == 1 ? " dica" : " dicas")</span>
@@ -250,7 +435,7 @@ else
                         <div class="actions-row">
                             <button type="button"
                                     class="btn btn-danger btn-sm"
-                                    disabled="@jogador.Acertou"
+                                    disabled="@(jogador.Acertou || PartidaState.QuedaAtualAtingiuFim)"
                                     @onclick="() => PartidaState.AdicionarNaoAsync(jogador.Id)">
                                 +1 Não
                             </button>
@@ -272,8 +457,9 @@ else
 
                             <button type="button"
                                     class="btn @(jogador.Acertou ? "btn-green" : "btn-secondary") btn-sm"
+                                    disabled="@(!jogador.Acertou && PartidaState.QuedaAtualAtingiuFim)"
                                     @onclick="() => PartidaState.AlternarAcertouAsync(jogador.Id)">
-                                @(jogador.Acertou ? "🏆 Acertou!" : "🎉 Acertou")
+                                @(jogador.Acertou ? "🏆 Acertou! (desfazer)" : "🎉 Acertou")
                             </button>
                         </div>
                     </div>
@@ -292,18 +478,81 @@ else
             <button type="button" class="btn btn-secondary" @onclick="AdicionarJogador">+</button>
         </div>
     </section>
+    }
 
-    <section class="actions-row">
-        <button type="button" class="btn btn-primary" @onclick='() => Navigation.NavigateTo("nova-partida")'>
-            🔄 Nova Rodada
-        </button>
-        <button type="button" class="btn btn-secondary" @onclick="ReiniciarPlacar">
-            🧹 Zerar Placar Atual
-        </button>
-        <button type="button" class="btn btn-ghost" @onclick="EncerrarPartida">
-            Encerrar
-        </button>
-    </section>
+    @if (partida.Jogadores.Count > 0)
+    {
+        var ranking = ObterRankingOrdenado(partida);
+        <section class="card stack-sm">
+            <div class="row-between">
+                <h2>🏆 Ranking da Partida</h2>
+                <span class="badge">@(partida.FimRodada == ModoFimRodada.Podio ? "Pódio: 3 / 2 / 1 pts" : "Morte Súbita: 1 pt/queda")</span>
+            </div>
+
+            <div class="ranking-list">
+                @for (var i = 0; i < ranking.Count; i++)
+                {
+                    var jogador = ranking[i];
+                    var pontosTotais = jogador.ObterPontosTotais(partida.FimRodada);
+                    var vitoriasTotais = jogador.ObterVitoriasTotais();
+                    var pontosQueda = partida.PartidaConcluida ? 0 : jogador.ObterPontosQuedaAtual(partida.FimRodada);
+                    var ehLider = i == 0 && pontosTotais > 0;
+
+                    <div class="ranking-row @(ehLider ? "leader" : null)">
+                        <div class="ranking-left">
+                            <span class="ranking-pos">@FormatarPosicaoPodio(i + 1)</span>
+                            <div>
+                                <strong>@jogador.Nome</strong>
+                                <div class="small muted">
+                                    @if (vitoriasTotais > 0)
+                                    {
+                                        <span>🏆 @vitoriasTotais @(vitoriasTotais == 1 ? "vitória" : "vitórias")</span>
+                                    }
+                                    @if (pontosQueda > 0)
+                                    {
+                                        <span>@(vitoriasTotais > 0 ? " • " : "")+@pontosQueda nesta queda</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <span class="ranking-points">@pontosTotais @(pontosTotais == 1 ? "pt" : "pts")</span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    @if (!partida.PartidaConcluida)
+    {
+        <section class="actions-row">
+            <button type="button" class="btn btn-secondary" @onclick="ZerarQuedaAtualAsync">
+                🧹 Zerar Queda
+            </button>
+
+            @if (_confirmandoZerarPartida)
+            {
+                <button type="button" class="btn btn-danger" @onclick="ZerarPartidaConfirmadaAsync">
+                    ⚠️ Confirmar Zerar Partida
+                </button>
+                <button type="button" class="btn btn-ghost" @onclick="() => _confirmandoZerarPartida = false">
+                    Cancelar
+                </button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary" @onclick="() => _confirmandoZerarPartida = true">
+                    🔄 Zerar Partida
+                </button>
+            }
+
+            <button type="button" class="btn btn-primary" @onclick='() => Navigation.NavigateTo("nova-partida")'>
+                🎲 Nova Configuração
+            </button>
+            <button type="button" class="btn btn-ghost" @onclick="EncerrarPartida">
+                ⏹️ Encerrar
+            </button>
+        </section>
+    }
 }
 
 @code {
@@ -311,6 +560,11 @@ else
     private CartaSorteada? _cartaAtual;
     private bool _cartaOculta;
     private string _novoJogador = string.Empty;
+    private bool _exibirPainelAvancarQueda;
+    private bool _mostrarSelecaoProximoTema;
+    private bool _confirmandoZerarPartida;
+    private TemaJogo? _proximoTemaSelecionado;
+    private string? _proximaPalavraProibida;
 
     private int _relampagoRestante = 120;
     private bool _relampagoRodando;
@@ -336,6 +590,7 @@ else
         _temas = await Catalogo.ObterTemasAsync();
         _relampagoRestante = DuracaoRelampagoConfigurada;
         _perguntaRestante = DuracaoPerguntaConfigurada;
+        SincronizarProximoTemaDaPartida();
     }
 
     private void HandleStateChanged()
@@ -345,10 +600,114 @@ else
             PausarRelampago();
             PararPergunta();
             _cartaAtual = null;
+            _exibirPainelAvancarQueda = false;
+            _mostrarSelecaoProximoTema = false;
+            _confirmandoZerarPartida = false;
+        }
+        else if (_proximoTemaSelecionado is null && _temas.Count > 0)
+        {
+            SincronizarProximoTemaDaPartida();
         }
 
         InvokeAsync(StateHasChanged);
     }
+
+    private void SincronizarProximoTemaDaPartida()
+    {
+        _proximoTemaSelecionado = _temas.FirstOrDefault(t =>
+            string.Equals(t.Id, PartidaState.Atual.TemaId, StringComparison.OrdinalIgnoreCase));
+        _proximaPalavraProibida = PartidaState.Atual.PalavraProibida;
+    }
+
+    private void AbrirPainelAvancarQueda()
+    {
+        SincronizarProximoTemaDaPartida();
+        _mostrarSelecaoProximoTema = false;
+        _exibirPainelAvancarQueda = true;
+    }
+
+    private void SelecionarProximoTema(TemaJogo tema)
+    {
+        _proximoTemaSelecionado = tema;
+        if (PartidaState.Atual.Modo == TipoModoJogo.PalavraProibida)
+        {
+            _proximaPalavraProibida = Catalogo.SortearPalavraProibida(_temas, tema.Id, _proximaPalavraProibida)
+                ?? tema.PalavrasProibidas.FirstOrDefault();
+        }
+    }
+
+    private void SortearProximoTema()
+    {
+        if (_temas.Count == 0)
+        {
+            return;
+        }
+
+        var sorteado = Catalogo.SortearTema(_temas, _proximoTemaSelecionado?.Id ?? PartidaState.Atual.TemaId);
+        if (sorteado is not null)
+        {
+            SelecionarProximoTema(sorteado);
+        }
+    }
+
+    private void SortearProximaPalavraProibida()
+    {
+        var temaId = _proximoTemaSelecionado?.Id ?? PartidaState.Atual.TemaId;
+        var nova = Catalogo.SortearPalavraProibida(_temas, temaId, _proximaPalavraProibida);
+        if (!string.IsNullOrWhiteSpace(nova))
+        {
+            _proximaPalavraProibida = nova;
+        }
+    }
+
+    private async Task ConfirmarAvancoQuedaAsync()
+    {
+        _cartaAtual = null;
+        _exibirPainelAvancarQueda = false;
+        _mostrarSelecaoProximoTema = false;
+        _confirmandoZerarPartida = false;
+        ReiniciarRelampago();
+        PararPergunta();
+
+        await PartidaState.AvancarOuConcluirQuedaAsync(_proximoTemaSelecionado, _proximaPalavraProibida);
+        SincronizarProximoTemaDaPartida();
+    }
+
+    private static List<JogadorPartida> ObterRankingOrdenado(EstadoPartida partida) =>
+        partida.Jogadores
+            .OrderByDescending(j => j.ObterPontosTotais(partida.FimRodada))
+            .ThenByDescending(j => j.ObterVitoriasTotais())
+            .ThenBy(j => j.QuantidadeNaos)
+            .ThenBy(j => j.Nome, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static List<JogadorPartida> ObterLideres(List<JogadorPartida> rankingOrdenado, EstadoPartida partida)
+    {
+        if (rankingOrdenado.Count == 0)
+        {
+            return [];
+        }
+
+        var maiorPontuacao = rankingOrdenado[0].ObterPontosTotais(partida.FimRodada);
+        if (maiorPontuacao <= 0)
+        {
+            return [];
+        }
+
+        var maioresVitorias = rankingOrdenado[0].ObterVitoriasTotais();
+        return rankingOrdenado
+            .Where(j => j.ObterPontosTotais(partida.FimRodada) == maiorPontuacao &&
+                        j.ObterVitoriasTotais() == maioresVitorias)
+            .ToList();
+    }
+
+    private static string FormatarPosicaoPodio(int posicao) => posicao switch
+    {
+        1 => "🥇 1º",
+        2 => "🥈 2º",
+        3 => "🥉 3º",
+        _ => $"{posicao}º"
+    };
 
     private async Task SortearCarta()
     {
@@ -413,12 +772,26 @@ else
         _novoJogador = string.Empty;
     }
 
-    private async Task ReiniciarPlacar()
+    private async Task ZerarQuedaAtualAsync()
     {
         _cartaAtual = null;
-        await PartidaState.ReiniciarPlacarRodadaAsync();
+        _exibirPainelAvancarQueda = false;
+        _confirmandoZerarPartida = false;
+        await PartidaState.ZerarQuedaAtualAsync();
         ReiniciarRelampago();
         PararPergunta();
+    }
+
+    private async Task ZerarPartidaConfirmadaAsync()
+    {
+        _cartaAtual = null;
+        _exibirPainelAvancarQueda = false;
+        _mostrarSelecaoProximoTema = false;
+        _confirmandoZerarPartida = false;
+        await PartidaState.ZerarPartidaAsync();
+        ReiniciarRelampago();
+        PararPergunta();
+        SincronizarProximoTemaDaPartida();
     }
 
     private async Task EncerrarPartida()
@@ -426,6 +799,7 @@ else
         PausarRelampago();
         PararPergunta();
         _cartaAtual = null;
+        _confirmandoZerarPartida = false;
         await PartidaState.EncerrarPartidaAsync();
         Navigation.NavigateTo("");
     }
