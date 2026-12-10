@@ -162,12 +162,12 @@
             <button type="button"
                     class="chip @(_fimRodada == ModoFimRodada.Podio ? "selected" : null)"
                     @onclick="() => _fimRodada = ModoFimRodada.Podio">
-                🏅 Modo Pódio (3, 2, 1 pts)
+                🏅 Modo Pódio
             </button>
             <button type="button"
                     class="chip @(_fimRodada == ModoFimRodada.MorteSubita ? "selected" : null)"
                     @onclick="() => _fimRodada = ModoFimRodada.MorteSubita">
-                💥 Morte Súbita (1º vencedor = 1 pt)
+                💥 Morte Súbita
             </button>
         </div>
     </div>
@@ -209,7 +209,7 @@
 
     <div class="stack-sm">
         <div class="row-between">
-            <h2>Jogadores na Roda <span class="muted small">(opcional)</span></h2>
+            <h2>Jogadores na Partida <span class="muted small">(opcional)</span></h2>
             @if (_jogadores.Count > 0)
             {
                 <span class="badge">@_jogadores.Count na mesa</span>
@@ -225,7 +225,7 @@
                    @bind="_novoJogador"
                    @bind:event="oninput"
                    @onkeydown="TratarEnterJogador" />
-            <button type="button" class="btn btn-secondary" @onclick="AdicionarJogador">Adicionar</button>
+            <button type="button" class="btn btn-secondary" aria-label="Adicionar jogador" @onclick="AdicionarJogador">+</button>
         </div>
 
         @if (_jogadores.Count > 0)

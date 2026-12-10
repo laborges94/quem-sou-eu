@@ -1,7 +1,7 @@
 namespace QuemSouEu.Web.Models;
 
 /// <summary>
-/// Representa um participante da roda com contagem de "Nãos" e status na rodada.
+/// Representa um participante da partida com contagem de "Nãos" e status na rodada.
 /// </summary>
 public sealed class JogadorPartida
 {

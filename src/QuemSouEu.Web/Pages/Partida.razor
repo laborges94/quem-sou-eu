@@ -11,10 +11,9 @@
     <section class="card stack-md center-box">
         <div class="empty-emoji">🎲</div>
         <h1>Nenhuma partida ativa</h1>
-        <p class="muted">Configure uma nova rodada escolhendo o modo e o tema, ou use o sorteador rápido.</p>
+        <p class="muted">Inicie uma nova partida escolhendo o modo e o tema.</p>
         <div class="actions-row">
-            <a class="btn btn-primary" href="nova-partida">🎲 Configurar Nova Partida</a>
-            <a class="btn btn-secondary" href="sorteador">🃏 Sorteador Rápido</a>
+            <a class="btn btn-primary" href="nova-partida">🎲 Nova Partida</a>
         </div>
     </section>
 }
@@ -91,7 +90,7 @@ else
                     🔄 Jogar Novamente (Zerar Partida)
                 </button>
                 <button type="button" class="btn btn-secondary" @onclick='() => Navigation.NavigateTo("nova-partida")'>
-                    🎲 Nova Configuração
+                    🎲 Nova Partida
                 </button>
                 <button type="button" class="btn btn-ghost" @onclick="EncerrarPartida">
                     ⏹️ Encerrar
@@ -140,7 +139,7 @@ else
                             }
                             @if (restante is not null)
                             {
-                                <span class="badge">🎭 @restante.Nome (sobrou na roda)</span>
+                                <span class="badge">🎭 @restante.Nome (sobrou nada)</span>
                             }
                         </div>
                     }
@@ -238,7 +237,7 @@ else
         }
 
         <button type="button" class="btn btn-primary btn-block" @onclick="SortearCarta">
-            @(_cartaAtual is null ? "🎴 Sortear Sugestão de Carta" : "🎲 Sortear Outra Carta")
+            @(_cartaAtual is null ? "🎴 Sortear" : "🎲 Sortear Outra")
         </button>
     </section>
 
@@ -362,7 +361,7 @@ else
 
     <section class="card stack-sm">
         <div class="row-between">
-            <h2>👥 Roda & Contador de "Nãos"</h2>
+            <h2>👥 Partida & Contador de "Nãos"</h2>
             <div class="actions-row">
                 <span class="badge badge-amber">3 Nãos = 1 Dica</span>
                 @if (!PartidaState.QuedaAtualAtingiuFim && !_exibirPainelAvancarQueda)
@@ -471,7 +470,7 @@ else
             <input class="input"
                    type="text"
                    maxlength="24"
-                   placeholder="Adicionar jogador na roda..."
+                   placeholder="Adicionar jogador na partida..."
                    @bind="_novoJogador"
                    @bind:event="oninput"
                    @onkeydown="TratarEnterJogador" />
@@ -546,7 +545,7 @@ else
             }
 
             <button type="button" class="btn btn-primary" @onclick='() => Navigation.NavigateTo("nova-partida")'>
-                🎲 Nova Configuração
+                🎲 Nova Partida
             </button>
             <button type="button" class="btn btn-ghost" @onclick="EncerrarPartida">
                 ⏹️ Encerrar
