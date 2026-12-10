@@ -15,28 +15,21 @@
             @if (PartidaState.Atual.EmAndamento)
             {
                 <div class="top-bar-actions">
-                    <a class="status-pill" href="partida" title="Ir para o painel da partida atual">
-                        <span class="status-dot"></span>
-                        <span>Em jogo</span>
-                    </a>
-
-                    @if (!EhPaginaPartida)
+                    @if (_confirmandoEncerrar)
                     {
-                        @if (_confirmandoEncerrar)
-                        {
-                            <button type="button" class="header-end-confirm" @onclick="EncerrarPartidaGlobalAsync">
-                                Confirmar?
-                            </button>
-                            <button type="button" class="header-end-cancel" title="Cancelar" aria-label="Cancelar encerramento" @onclick="() => _confirmandoEncerrar = false">
-                                ✕
-                            </button>
-                        }
-                        else
-                        {
-                            <button type="button" class="header-end-btn" title="Encerrar partida atual" @onclick="() => _confirmandoEncerrar = true">
-                                ⏹️ Encerrar
-                            </button>
-                        }
+                        <button type="button" class="header-end-confirm" @onclick="EncerrarPartidaGlobalAsync">
+                            Encerrar?
+                        </button>
+                        <button type="button" class="header-end-cancel" title="Cancelar" aria-label="Cancelar encerramento" @onclick="() => _confirmandoEncerrar = false">
+                            ✕
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="status-pill" title="Clique para encerrar a partida atual" @onclick="() => _confirmandoEncerrar = true">
+                            <span class="status-dot"></span>
+                            <span>Em jogo</span>
+                        </button>
                     }
                 </div>
             }
@@ -88,7 +81,6 @@
 
     private string RotaAtual => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
     private bool EhPaginaInicial => string.IsNullOrEmpty(RotaAtual);
-    private bool EhPaginaPartida => string.Equals(RotaAtual, "partida", StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnInitializedAsync()
     {

@@ -21,6 +21,7 @@ else
 {
     var partida = PartidaState.Atual;
     var modoInfo = ModosJogo.ObterInfo(partida.Modo);
+    var emTransicaoQueda = !partida.PartidaConcluida && (PartidaState.QuedaAtualAtingiuFim || _exibirPainelAvancarQueda);
 
     <section class="card stack-sm">
         <div class="row-between">
@@ -100,7 +101,7 @@ else
     }
     else
     {
-        @if (PartidaState.QuedaAtualAtingiuFim || _exibirPainelAvancarQueda)
+        @if (emTransicaoQueda)
         {
             <section class="card queda-finish-card stack-sm">
                 <div class="row-between">
@@ -206,6 +207,11 @@ else
                     }
                 </div>
             </section>
+
+            @if (partida.Jogadores.Count > 0)
+            {
+                @RenderizarRanking(partida)
+            }
         }
 
         <section class="card stack-sm">
@@ -479,46 +485,9 @@ else
     </section>
     }
 
-    @if (partida.Jogadores.Count > 0)
+    @if (!emTransicaoQueda && partida.Jogadores.Count > 0)
     {
-        var ranking = ObterRankingOrdenado(partida);
-        <section class="card stack-sm">
-            <div class="row-between">
-                <h2>🏆 Ranking da Partida</h2>
-                <span class="badge">@(partida.FimRodada == ModoFimRodada.Podio ? "Pódio: 3 / 2 / 1 pts" : "Morte Súbita: 1 pt/queda")</span>
-            </div>
-
-            <div class="ranking-list">
-                @for (var i = 0; i < ranking.Count; i++)
-                {
-                    var jogador = ranking[i];
-                    var pontosTotais = jogador.ObterPontosTotais(partida.FimRodada);
-                    var vitoriasTotais = jogador.ObterVitoriasTotais();
-                    var pontosQueda = partida.PartidaConcluida ? 0 : jogador.ObterPontosQuedaAtual(partida.FimRodada);
-                    var ehLider = i == 0 && pontosTotais > 0;
-
-                    <div class="ranking-row @(ehLider ? "leader" : null)">
-                        <div class="ranking-left">
-                            <span class="ranking-pos">@FormatarPosicaoPodio(i + 1)</span>
-                            <div>
-                                <strong>@jogador.Nome</strong>
-                                <div class="small muted">
-                                    @if (vitoriasTotais > 0)
-                                    {
-                                        <span>🏆 @vitoriasTotais @(vitoriasTotais == 1 ? "vitória" : "vitórias")</span>
-                                    }
-                                    @if (pontosQueda > 0)
-                                    {
-                                        <span>@(vitoriasTotais > 0 ? " • " : "")+@pontosQueda nesta queda</span>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                        <span class="ranking-points">@pontosTotais @(pontosTotais == 1 ? "pt" : "pts")</span>
-                    </div>
-                }
-            </div>
-        </section>
+        @RenderizarRanking(partida)
     }
 
     @if (!partida.PartidaConcluida)
@@ -671,6 +640,48 @@ else
         await PartidaState.AvancarOuConcluirQuedaAsync(_proximoTemaSelecionado, _proximaPalavraProibida);
         SincronizarProximoTemaDaPartida();
     }
+
+    private RenderFragment RenderizarRanking(EstadoPartida partida) => __builder =>
+    {
+        var ranking = ObterRankingOrdenado(partida);
+        <section class="card stack-sm">
+            <div class="row-between">
+                <h2>🏆 Ranking da Partida</h2>
+                <span class="badge">@(partida.FimRodada == ModoFimRodada.Podio ? "Pódio: 3 / 2 / 1 pts" : "Morte Súbita: 1 pt/queda")</span>
+            </div>
+
+            <div class="ranking-list">
+                @for (var i = 0; i < ranking.Count; i++)
+                {
+                    var jogador = ranking[i];
+                    var pontosTotais = jogador.ObterPontosTotais(partida.FimRodada);
+                    var vitoriasTotais = jogador.ObterVitoriasTotais();
+                    var pontosQueda = partida.PartidaConcluida ? 0 : jogador.ObterPontosQuedaAtual(partida.FimRodada);
+                    var ehLider = i == 0 && pontosTotais > 0;
+
+                    <div class="ranking-row @(ehLider ? "leader" : null)">
+                        <div class="ranking-left">
+                            <span class="ranking-pos">@FormatarPosicaoPodio(i + 1)</span>
+                            <div>
+                                <strong>@jogador.Nome</strong>
+                                <div class="small muted">
+                                    @if (vitoriasTotais > 0)
+                                    {
+                                        <span>🏆 @vitoriasTotais @(vitoriasTotais == 1 ? "vitória" : "vitórias")</span>
+                                    }
+                                    @if (pontosQueda > 0)
+                                    {
+                                        <span>@(vitoriasTotais > 0 ? " • " : "")+@pontosQueda nesta queda</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <span class="ranking-points">@pontosTotais @(pontosTotais == 1 ? "pt" : "pts")</span>
+                    </div>
+                }
+            </div>
+        </section>
+    };
 
     private static List<JogadorPartida> ObterRankingOrdenado(EstadoPartida partida) =>
         partida.Jogadores
