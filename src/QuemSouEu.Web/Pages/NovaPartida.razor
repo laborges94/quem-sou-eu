@@ -101,58 +101,6 @@
                     </button>
                 }
             </div>
-            <div class="timer-adjust-row">
-                <span class="muted small">Ajuste fino:</span>
-                <div class="timer-stepper">
-                    <button type="button"
-                            class="btn btn-secondary btn-sm"
-                            disabled="@(_tempoRelampagoSegundos <= 15)"
-                            @onclick="() => AjustarRelampago(-15)">
-                        -15s
-                    </button>
-                    <span class="timer-stepper-value">@FormatarTempo(_tempoRelampagoSegundos)</span>
-                    <button type="button"
-                            class="btn btn-secondary btn-sm"
-                            disabled="@(_tempoRelampagoSegundos >= 600)"
-                            @onclick="() => AjustarRelampago(15)">
-                        +15s
-                    </button>
-                </div>
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="stack-sm">
-            <h2>Tempo Limite por Pergunta</h2>
-            <div class="chips-wrap">
-                @foreach (var seg in new[] { 10, 15, 20, 30 })
-                {
-                    <button type="button"
-                            class="chip @(_tempoLimitePerguntaSegundos == seg ? "selected" : null)"
-                            @onclick="() => _tempoLimitePerguntaSegundos = seg">
-                        ⏳ @(seg)s
-                    </button>
-                }
-            </div>
-            <div class="timer-adjust-row">
-                <span class="muted small">Ajuste fino:</span>
-                <div class="timer-stepper">
-                    <button type="button"
-                            class="btn btn-secondary btn-sm"
-                            disabled="@(_tempoLimitePerguntaSegundos <= 5)"
-                            @onclick="() => AjustarLimitePergunta(-5)">
-                        -5s
-                    </button>
-                    <span class="timer-stepper-value">@FormatarRotuloCurto(_tempoLimitePerguntaSegundos)</span>
-                    <button type="button"
-                            class="btn btn-secondary btn-sm"
-                            disabled="@(_tempoLimitePerguntaSegundos >= 120)"
-                            @onclick="() => AjustarLimitePergunta(5)">
-                        +5s
-                    </button>
-                </div>
-            </div>
         </div>
     }
 
@@ -178,7 +126,7 @@
             <button type="button" class="btn btn-ghost btn-sm" @onclick="SortearQuedas">🎲 Sortear Quedas</button>
         </div>
         <div class="chips-wrap">
-            @foreach (var q in new[] { 1, 3, 5, 7 })
+            @foreach (var q in Enumerable.Range(1, 7))
             {
                 <button type="button"
                         class="chip @(_totalQuedas == q ? "selected" : null)"
@@ -186,24 +134,6 @@
                     🏁 @q @(q == 1 ? "queda" : "quedas")
                 </button>
             }
-        </div>
-        <div class="timer-adjust-row">
-            <span class="muted small">Ajustar quantidade:</span>
-            <div class="timer-stepper">
-                <button type="button"
-                        class="btn btn-secondary btn-sm"
-                        disabled="@(_totalQuedas <= 1)"
-                        @onclick="() => _totalQuedas = Math.Clamp(_totalQuedas - 1, 1, 15)">
-                    -1
-                </button>
-                <span class="timer-stepper-value">@_totalQuedas @(_totalQuedas == 1 ? "queda" : "quedas")</span>
-                <button type="button"
-                        class="btn btn-secondary btn-sm"
-                        disabled="@(_totalQuedas >= 15)"
-                        @onclick="() => _totalQuedas = Math.Clamp(_totalQuedas + 1, 1, 15)">
-                    +1
-                </button>
-            </div>
         </div>
     </div>
 
@@ -266,8 +196,8 @@
     private string _palavraProibida = string.Empty;
     private ModoFimRodada _fimRodada = ModoFimRodada.Podio;
     private int _totalQuedas = 3;
+    private const int TempoLimitePerguntaPadraoSegundos = 15;
     private int _tempoRelampagoSegundos = 120;
-    private int _tempoLimitePerguntaSegundos = 15;
     private readonly List<string> _jogadores = [];
     private string _novoJogador = string.Empty;
     private string? _erroValidacao;
@@ -339,7 +269,7 @@
 
     private void SortearQuedas()
     {
-        var opcoes = Enumerable.Range(2, 6).Where(q => q != _totalQuedas).ToArray();
+        var opcoes = Enumerable.Range(1, 7).Where(q => q != _totalQuedas).ToArray();
         _totalQuedas = opcoes[Random.Shared.Next(opcoes.Length)];
     }
 
@@ -383,21 +313,6 @@
         _novoJogador = string.Empty;
     }
 
-    private void AjustarRelampago(int delta)
-    {
-        _tempoRelampagoSegundos = Math.Clamp(_tempoRelampagoSegundos + delta, 15, 600);
-    }
-
-    private void AjustarLimitePergunta(int delta)
-    {
-        _tempoLimitePerguntaSegundos = Math.Clamp(_tempoLimitePerguntaSegundos + delta, 5, 120);
-    }
-
-    private static string FormatarTempo(int segundos) => $"{segundos / 60:00}:{segundos % 60:00}";
-
-    private static string FormatarRotuloCurto(int segundos) =>
-        segundos < 60 ? $"{segundos}s" : FormatarTempo(segundos);
-
     private async Task ComecarPartida()
     {
         _erroValidacao = null;
@@ -421,7 +336,7 @@
             _fimRodada,
             _totalQuedas,
             _tempoRelampagoSegundos,
-            _tempoLimitePerguntaSegundos,
+            TempoLimitePerguntaPadraoSegundos,
             _jogadores);
 
         Navigation.NavigateTo("partida");

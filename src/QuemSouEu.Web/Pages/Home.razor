@@ -61,12 +61,11 @@
             <p class="small muted">🚫 Palavra Proibida: <strong>@PartidaState.Atual.PalavraProibida</strong></p>
         }
         <div class="actions-row">
-            <a class="btn btn-green" href="partida">▶️ Continuar Partida</a>
-            <a class="btn btn-secondary" href="nova-partida">🔄 Configurar Outra</a>
+            <a class="btn btn-green" href="partida">▶️ Continuar</a>
             @if (_confirmandoEncerrar)
             {
                 <button type="button" class="btn btn-danger" @onclick="EncerrarPartidaAsync">
-                    ⚠️ Confirmar Encerramento
+                    ⚠️ Confirmar
                 </button>
                 <button type="button" class="btn btn-ghost" @onclick="() => _confirmandoEncerrar = false">
                     Cancelar
@@ -75,9 +74,10 @@
             else
             {
                 <button type="button" class="btn btn-danger" @onclick="() => _confirmandoEncerrar = true">
-                    ⏹️ Encerrar Partida
+                    ⏹️ Encerrar
                 </button>
             }
+            <a class="btn btn-secondary" href="nova-partida">🔄 Configurar outra</a>
         </div>
     </section>
 }

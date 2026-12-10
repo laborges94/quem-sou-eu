@@ -96,7 +96,7 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
             TemaIcone = modo == TipoModoJogo.SemTema ? "🌀" : (tema?.Icone ?? "🎭"),
             PalavraProibida = modo == TipoModoJogo.PalavraProibida ? palavraProibida?.Trim() : null,
             FimRodada = fimRodada,
-            TotalQuedas = Math.Clamp(totalQuedas > 0 ? totalQuedas : 3, 1, 15),
+            TotalQuedas = Math.Clamp(totalQuedas > 0 ? totalQuedas : 3, 1, 7),
             QuedaAtual = 1,
             PartidaConcluida = false,
             TempoRelampagoSegundos = Math.Clamp(tempoRelampagoSegundos > 0 ? tempoRelampagoSegundos : 120, 15, 600),
@@ -374,15 +374,8 @@ public sealed class PartidaStateService(IJSRuntime jsRuntime)
 
     private void NormalizarEstadoCarregado()
     {
-        if (Atual.TotalQuedas <= 0)
-        {
-            Atual.TotalQuedas = 1;
-        }
-
-        if (Atual.QuedaAtual <= 0)
-        {
-            Atual.QuedaAtual = 1;
-        }
+        Atual.TotalQuedas = Math.Clamp(Atual.TotalQuedas <= 0 ? 1 : Atual.TotalQuedas, 1, 7);
+        Atual.QuedaAtual = Math.Clamp(Atual.QuedaAtual <= 0 ? 1 : Atual.QuedaAtual, 1, Atual.TotalQuedas);
 
         if (Atual.TempoRelampagoSegundos <= 0)
         {
