@@ -13,8 +13,12 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
-  </ItemGroup>
+  <Target Name="ConfigurarServiceWorkerPublicacao"
+          BeforeTargets="_OmitServiceWorkerContent;ResolveBuildServiceWorkerStaticWebAssetsConfiguration;ResolvePublishServiceWorkerStaticWebAssetsConfiguration">
+    <CreateItem Include="wwwroot\service-worker.js"
+                AdditionalMetadata="PublishedContent=wwwroot\service-worker.published.js">
+      <Output TaskParameter="Include" ItemName="ServiceWorker" />
+    </CreateItem>
+  </Target>
 
 </Project>

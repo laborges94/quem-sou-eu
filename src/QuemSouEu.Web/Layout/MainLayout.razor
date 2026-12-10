@@ -12,28 +12,72 @@
                 <span class="brand-text">Quem Sou Eu?</span>
             </a>
 
-            @if (PartidaState.Atual.EmAndamento)
+            @if ((!_pwaInstalado && (_podeInstalarNativo || _ehIos)) || PartidaState.Atual.EmAndamento)
             {
                 <div class="top-bar-actions">
-                    @if (_confirmandoEncerrar)
+                    @if (!_pwaInstalado && _podeInstalarNativo)
                     {
-                        <button type="button" class="header-end-confirm" @onclick="EncerrarPartidaGlobalAsync">
-                            Encerrar?
-                        </button>
-                        <button type="button" class="header-end-cancel" title="Cancelar" aria-label="Cancelar encerramento" @onclick="() => _confirmandoEncerrar = false">
-                            ✕
+                        <button type="button"
+                                class="header-icon-btn"
+                                title="Baixar app no celular"
+                                aria-label="Baixar app no celular"
+                                @onclick="InstalarPwaAsync">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                                <path d="M12 7v7" />
+                                <path d="m9 11 3 3 3-3" />
+                                <line x1="11" y1="18" x2="13" y2="18" />
+                            </svg>
                         </button>
                     }
-                    else
+                    else if (!_pwaInstalado && _ehIos)
                     {
-                        <button type="button" class="status-pill" title="Clique para encerrar a partida atual" @onclick="() => _confirmandoEncerrar = true">
-                            <span class="status-dot"></span>
-                            <span>Em jogo</span>
+                        <button type="button"
+                                class="header-icon-btn @(_mostrarDicaIos ? "active" : null)"
+                                title="Instalar app no iPhone"
+                                aria-label="Instalar app no iPhone"
+                                @onclick="() => _mostrarDicaIos = !_mostrarDicaIos">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                                <path d="M12 7v7" />
+                                <path d="m9 11 3 3 3-3" />
+                                <line x1="11" y1="18" x2="13" y2="18" />
+                            </svg>
                         </button>
+                    }
+
+                    @if (PartidaState.Atual.EmAndamento)
+                    {
+                        @if (_confirmandoEncerrar)
+                        {
+                            <button type="button" class="header-end-confirm" @onclick="EncerrarPartidaGlobalAsync">
+                                Encerrar?
+                            </button>
+                            <button type="button" class="header-end-cancel" title="Cancelar" aria-label="Cancelar encerramento" @onclick="() => _confirmandoEncerrar = false">
+                                ✕
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="status-pill" title="Clique para encerrar a partida atual" @onclick="() => _confirmandoEncerrar = true">
+                                <span class="status-dot"></span>
+                                <span>Em jogo</span>
+                            </button>
+                        }
                     }
                 </div>
             }
         </div>
+
+        @if (_mostrarDicaIos && !_pwaInstalado)
+        {
+            <div class="ios-install-tip">
+                <span>No Safari, toque em <strong>Compartilhar</strong> e escolha <strong>Adicionar à Tela de Início</strong>.</span>
+                <button type="button" class="header-end-cancel" title="Fechar dica" aria-label="Fechar dica" @onclick="() => _mostrarDicaIos = false">
+                    ✕
+                </button>
+            </div>
+        }
     </header>
 
     <main class="main-content">
@@ -78,6 +122,13 @@
     private int _passosInternos;
     private bool _voltandoPeloBotao;
     private bool _confirmandoEncerrar;
+    private bool _pwaInstalado;
+    private bool _podeInstalarNativo;
+    private bool _ehIos;
+    private bool _mostrarDicaIos;
+    private DotNetObjectReference<MainLayout>? _dotNetRef;
+
+    private sealed record EstadoPwaDto(bool Instalado, bool PodeInstalarNativo, bool EhIos);
 
     private string RotaAtual => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
     private bool EhPaginaInicial => string.IsNullOrEmpty(RotaAtual);
@@ -89,9 +140,61 @@
         await PartidaState.InicializarAsync();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            var estado = await JS.InvokeAsync<EstadoPwaDto>("quemSouEuPwa.registrarComponente", _dotNetRef);
+            _pwaInstalado = estado.Instalado;
+            _podeInstalarNativo = estado.PodeInstalarNativo;
+            _ehIos = estado.EhIos;
+            StateHasChanged();
+        }
+        catch
+        {
+            // Ignora falhas caso o navegador não suporte ou o script ainda não esteja disponível.
+        }
+    }
+
+    [JSInvokable]
+    public void NotificarEstadoInstalacao(bool disponivel)
+    {
+        _podeInstalarNativo = disponivel;
+        if (!disponivel)
+        {
+            _mostrarDicaIos = false;
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task InstalarPwaAsync()
+    {
+        try
+        {
+            var aceitou = await JS.InvokeAsync<bool>("quemSouEuPwa.solicitarInstalacao");
+            if (aceitou)
+            {
+                _podeInstalarNativo = false;
+                _pwaInstalado = true;
+            }
+        }
+        catch
+        {
+            // Ignora falhas de interação com prompt nativo.
+        }
+    }
+
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         _confirmandoEncerrar = false;
+        _mostrarDicaIos = false;
 
         if (_voltandoPeloBotao)
         {
@@ -139,5 +242,7 @@
     {
         PartidaState.OnChange -= HandleStateChanged;
         Navigation.LocationChanged -= HandleLocationChanged;
+        _dotNetRef?.Dispose();
+        _ = JS.InvokeVoidAsync("quemSouEuPwa.desregistrarComponente");
     }
 }
