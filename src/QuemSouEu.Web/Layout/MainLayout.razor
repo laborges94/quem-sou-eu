@@ -78,6 +78,21 @@
                 </button>
             </div>
         }
+
+        @if (_atualizacaoDisponivel)
+        {
+            <div class="pwa-update-bar">
+                <span>✨ Nova versão disponível</span>
+                <div class="top-bar-actions">
+                    <button type="button" class="pwa-update-btn" @onclick="AplicarAtualizacaoPwaAsync">
+                        Atualizar
+                    </button>
+                    <button type="button" class="header-end-cancel" title="Depois" aria-label="Dispensar aviso de atualização" @onclick="() => _atualizacaoDisponivel = false">
+                        ✕
+                    </button>
+                </div>
+            </div>
+        }
     </header>
 
     <main class="main-content">
@@ -126,9 +141,10 @@
     private bool _podeInstalarNativo;
     private bool _ehIos;
     private bool _mostrarDicaIos;
+    private bool _atualizacaoDisponivel;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
 
-    private sealed record EstadoPwaDto(bool Instalado, bool PodeInstalarNativo, bool EhIos);
+    private sealed record EstadoPwaDto(bool Instalado, bool PodeInstalarNativo, bool EhIos, bool AtualizacaoDisponivel);
 
     private string RotaAtual => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
     private bool EhPaginaInicial => string.IsNullOrEmpty(RotaAtual);
@@ -154,6 +170,7 @@
             _pwaInstalado = estado.Instalado;
             _podeInstalarNativo = estado.PodeInstalarNativo;
             _ehIos = estado.EhIos;
+            _atualizacaoDisponivel = estado.AtualizacaoDisponivel;
             StateHasChanged();
         }
         catch
@@ -172,6 +189,19 @@
         }
 
         InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void NotificarAtualizacaoDisponivel()
+    {
+        _atualizacaoDisponivel = true;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AplicarAtualizacaoPwaAsync()
+    {
+        _atualizacaoDisponivel = false;
+        await JS.InvokeVoidAsync("quemSouEuPwa.aplicarAtualizacao");
     }
 
     private async Task InstalarPwaAsync()

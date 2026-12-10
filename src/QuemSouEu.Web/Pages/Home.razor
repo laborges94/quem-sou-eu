@@ -79,10 +79,20 @@
     </a>
 </section>
 
+<footer class="app-version-bar">
+    <button type="button"
+            class="app-version-pill"
+            title="Versão @AppVersionInfo.RotuloCompleto"
+            @onclick="() => _mostrarRevisaoVersao = !_mostrarRevisaoVersao">
+        @(_mostrarRevisaoVersao ? AppVersionInfo.RotuloCompleto : AppVersionInfo.RotuloExibicao)
+    </button>
+</footer>
+
 @code {
     private int _totalTemas = 11;
     private int _totalCartas = 345;
     private bool _confirmandoEncerrar;
+    private bool _mostrarRevisaoVersao;
 
     protected override async Task OnInitializedAsync()
     {
